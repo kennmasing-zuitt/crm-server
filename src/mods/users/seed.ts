@@ -6,6 +6,8 @@ import { seedId } from '../../shared/seed/seedId.js';
 import { DEMO_ACCOUNTS, demoEmail, demoTotpSecret } from '../../shared/seed/demo.js';
 import { UserModel } from './db/user.model.js';
 
+const CREATE_ONLY = { unlockFields: ['roleKey'] } as Record<string, unknown>;
+
 /**
  * The twelve demo accounts (plan C section 7), pre-enrolled: password = SEED_DEMO_PASSWORD, TOTP
  * secret = base32(HMAC-SHA256(SEED_TOTP_ROOT, email))[0..32]. Idempotent: `_id` is
@@ -43,7 +45,8 @@ export async function seed(ctx: SeedContext): Promise<void> {
           },
         },
       },
-      { upsert: true },
+      // Creation only: the role is written on insert, never on an existing account.
+      { upsert: true, ...CREATE_ONLY },
     );
     const created = result.upsertedCount === 1;
     ctx.log(`  ${email.padEnd(26)} ${account.roleKey}${created ? '' : ' (exists, unchanged)'}`);

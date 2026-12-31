@@ -3,7 +3,7 @@ export const SIGN_IN = `mutation ($email: String!, $password: String!) {
   signIn(input: { email: $email, password: $password }) { stage me { id roleKey } }
 }`;
 export const SET_NEW_PASSWORD = `mutation ($p: String!) { setNewPassword(newPassword: $p) { stage me { id } } }`;
-export const BEGIN_ENROLMENT = `mutation { beginTotpEnrolment { qrDataUrl otpauthUrl secret } }`;
+export const BEGIN_ENROLMENT = `mutation { beginTotpEnrolment { qrSvg manualKey } }`;
 export const CONFIRM_ENROLMENT = `mutation ($code: String!) {
   confirmTotpEnrolment(code: $code) { stage me { id email roleKey roleLabel permissions } }
 }`;

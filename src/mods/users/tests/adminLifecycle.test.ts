@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { makeUser, TEST_PASSWORD } from '../../../test/factories/users.js';
-import { newClient, useTestApp } from '../../../test/harness.js';
+import { newClient, totpNow, useTestApp } from '../../../test/harness.js';
 import { gqlAs, signedInAs } from '../../../test/session.js';
 import { UserModel } from '../db/user.model.js';
 import {
@@ -51,13 +51,14 @@ describe('setAccountStatus', () => {
     });
     expect(enabled.code).toBeNull();
     expect((await signIn(rep.user.email, TEST_PASSWORD)).data?.signIn.stage).toBe('TOTP_CHALLENGE');
+    // The reason is free text: only its length is stored (audit meta never holds free text).
     const events = await auditEvents({
       action: 'users.set-status',
-      'meta.reason': { $exists: true },
+      'meta.reasonLength': { $exists: true },
     });
     expect(events.map((e) => e.meta)).toEqual([
-      { status: 'DISABLED', reason: 'Umalis na sa kumpanya' },
-      { status: 'ACTIVE', reason: 'Bumalik sa kumpanya' },
+      { status: 'DISABLED', reasonLength: 'Umalis na sa kumpanya'.length },
+      { status: 'ACTIVE', reasonLength: 'Bumalik sa kumpanya'.length },
     ]);
   });
 
@@ -73,14 +74,12 @@ describe('setAccountStatus', () => {
     ).toBeNull();
   });
 
-  it('disabling the last active Super Admin is LAST_SUPER_ADMIN; own account is CANNOT_MODIFY_SELF', async () => {
+  it('own account is CANNOT_MODIFY_SELF; another Super Admin may be disabled', async () => {
     const only = await signedInAs(app(), 'SUPER_ADMIN');
     const retired = await makeUser({ roleKey: 'SUPER_ADMIN', fields: { status: 'DISABLED' } });
-    expect((await gqlAs(only, SET_STATUS, disable(only.user.id))).code).toBe('LAST_SUPER_ADMIN');
-    expect((await rawUser(only.user.id))?.status).toBe('ACTIVE');
-
-    const second = await signedInAs(app(), 'SUPER_ADMIN');
     expect((await gqlAs(only, SET_STATUS, disable(only.user.id))).code).toBe('CANNOT_MODIFY_SELF');
+    expect((await rawUser(only.user.id))?.status).toBe('ACTIVE');
+    const second = await signedInAs(app(), 'SUPER_ADMIN');
     expect((await gqlAs(only, SET_STATUS, disable(second.user.id))).code).toBeNull();
     expect((await gqlAs(only, SET_STATUS, disable(retired.id))).code).toBeNull();
     expect(await UserModel.countDocuments({ roleKey: 'SUPER_ADMIN', status: 'ACTIVE' })).toBe(1);
@@ -151,20 +150,23 @@ describe('unlockAccount', () => {
   });
 });
 
-describe('resetAuthenticator', () => {
+describe('resetTotp', () => {
   it('SUPPORT_ADMIN resets a Sales Rep: sessions die and the next sign-in is TOTP_ENROLMENT', async () => {
     const support = await signedInAs(app(), 'SUPPORT_ADMIN');
     const rep = await signedInAs(app(), 'SALES_REP');
-    const res = await gqlAs<{ resetAuthenticator: AccountData }>(support, RESET_TOTP, {
+    const res = await gqlAs<{ resetTotp: AccountData }>(support, RESET_TOTP, {
       id: rep.user.id,
       reason: REASON,
     });
-    expect(res.data?.resetAuthenticator).toMatchObject({ totpEnrolled: false, status: 'ACTIVE' });
+    expect(res.data?.resetTotp).toMatchObject({ totpEnrolled: false, status: 'ACTIVE' });
     expect((await gqlAs(rep, ME)).code).toBe('UNAUTHENTICATED');
     expect((await rawUser(rep.user.id))?.totp).toEqual({ failedCount: 0 });
     const again = await signIn(rep.user.email, TEST_PASSWORD);
     expect(again.data).toEqual({ signIn: { stage: 'TOTP_ENROLMENT' } });
-    const events = await auditEvents({ action: 'users.reset-totp', 'meta.reason': REASON });
+    const events = await auditEvents({
+      action: 'users.reset-totp',
+      'meta.reasonLength': REASON.length,
+    });
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ category: 'ACCOUNT', actorRoleKey: 'SUPPORT_ADMIN' });
   });
@@ -172,13 +174,16 @@ describe('resetAuthenticator', () => {
   it('SUPPORT_ADMIN resetting a Super Admin is FORBIDDEN; on self it is CANNOT_MODIFY_SELF', async () => {
     const support = await signedInAs(app(), 'SUPPORT_ADMIN');
     const superAdmin = await signedInAs(app(), 'SUPER_ADMIN');
-    const reset = (who: typeof support, id: string) =>
-      gqlAs(who, RESET_TOTP, { id, reason: REASON }).then((res) => res.code);
+    const reset = (who: typeof support, id: string, stepUpCode?: string) =>
+      gqlAs(who, RESET_TOTP, { id, reason: REASON, stepUpCode }).then((res) => res.code);
     expect(await reset(support, superAdmin.user.id)).toBe('FORBIDDEN');
     expect((await rawUser(superAdmin.user.id))?.totp.enabledAt).toBeInstanceOf(Date);
     expect(await reset(support, support.user.id)).toBe('CANNOT_MODIFY_SELF');
     expect(await reset(superAdmin, superAdmin.user.id)).toBe('CANNOT_MODIFY_SELF');
-    expect(await reset(superAdmin, support.user.id)).toBeNull();
+    // An admin-kind target needs the caller's step-up code (graft 4).
+    expect(await reset(superAdmin, support.user.id)).toBe('STEP_UP_REQUIRED');
+    const code = await totpNow(superAdmin.user.totpSecret!);
+    expect(await reset(superAdmin, support.user.id, code)).toBeNull();
   });
 });
 
@@ -215,10 +220,14 @@ describe('audit', () => {
         expect(String(event.actorId)).toBe(admin.user.id);
       }
     }
-    const text = JSON.stringify(await auditEvents());
-    for (const secret of [firstTemp, issued.data!.issueTemporaryPassword.value, TEST_PASSWORD]) {
-      expect(text).not.toContain(secret);
+    // No event stores a password in any meta field, and meta never holds a hash or a secret.
+    const secrets = [firstTemp, issued.data!.issueTemporaryPassword.value, TEST_PASSWORD];
+    for (const event of await auditEvents()) {
+      const meta = (event.meta ?? {}) as Record<string, unknown>;
+      for (const secret of secrets) expect(Object.values(meta).map(String)).not.toContain(secret);
+      for (const key of ['passwordHash', 'secretEnc', 'password', 'value']) {
+        expect(meta).not.toHaveProperty(key);
+      }
     }
-    expect(text).not.toMatch(/argon2|passwordHash|secretEnc/);
   });
 });

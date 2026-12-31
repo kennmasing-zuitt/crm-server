@@ -19,6 +19,9 @@ export const usersModule: AppModule = {
     'users:manage-admins',
     'users:reset-totp',
     'users:unlock',
+    // The account pickers: assignableOwners and supportAgents.
+    'deals:reassign',
+    'tickets:configure',
   ],
   resolvers: usersResolvers,
   seed,

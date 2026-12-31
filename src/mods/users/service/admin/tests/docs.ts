@@ -1,7 +1,7 @@
 // GraphQL documents and small helpers shared by the admin account tests.
 import mongoose, { Types } from 'mongoose';
 
-const ACCOUNT = `id email roleKey roleLabel status name { given family display } totpEnrolled
+const ACCOUNT = `id email roleKey roleLabel team status name { given family display } totpEnrolled
   mustChangePassword lockedUntil lastSignInAt createdAt`;
 
 export const ACCOUNTS = `query ($filter: AccountFilter, $page: Int, $pageSize: Int) {
@@ -10,8 +10,15 @@ export const ACCOUNTS = `query ($filter: AccountFilter, $page: Int, $pageSize: I
   }
 }`;
 export const ACCOUNT_BY_ID = `query ($id: ID!) { account(id: $id) { ${ACCOUNT} } }`;
-export const CREATE = `mutation ($input: CreateAccountInput!) {
-  createAccount(input: $input) { account { ${ACCOUNT} } temporaryPassword { value expiresAt } }
+export const CREATE = `mutation ($input: CreateAccountInput!, $stepUpCode: String) {
+  createAccount(input: $input, stepUpCode: $stepUpCode) {
+    account { ${ACCOUNT} } temporaryPassword { value expiresAt }
+  }
+}`;
+export const CHANGE_ROLE = `mutation ($id: ID!, $roleKey: RoleKey!, $team: String, $stepUpCode: String) {
+  changeAccountRole(id: $id, roleKey: $roleKey, team: $team, stepUpCode: $stepUpCode) {
+    ${ACCOUNT}
+  }
 }`;
 export const UPDATE = `mutation ($id: ID!, $input: UpdateAccountInput!) {
   updateAccount(id: $id, input: $input) { ${ACCOUNT} }
@@ -23,9 +30,11 @@ export const TEMP_PASSWORD = `mutation ($id: ID!) {
   issueTemporaryPassword(id: $id) { value expiresAt }
 }`;
 export const UNLOCK = `mutation ($id: ID!) { unlockAccount(id: $id) { ${ACCOUNT} } }`;
-export const RESET_TOTP = `mutation ($id: ID!, $reason: String!) {
-  resetAuthenticator(id: $id, reason: $reason) { ${ACCOUNT} }
+export const RESET_TOTP = `mutation ($id: ID!, $reason: String!, $stepUpCode: String) {
+  resetTotp(id: $id, reason: $reason, stepUpCode: $stepUpCode) { ${ACCOUNT} }
 }`;
+export const OWNERS = `{ assignableOwners { id name roleKey team } }`;
+export const AGENTS = `{ supportAgents { id name roleKey team } }`;
 export const SIGN_IN = `mutation ($email: String!, $password: String!) {
   signIn(input: { email: $email, password: $password }) { stage }
 }`;
@@ -37,6 +46,7 @@ export interface AccountData {
   email: string;
   roleKey: string;
   roleLabel: string;
+  team: string | null;
   status: string;
   name: { given: string; family: string; display: string };
   totpEnrolled: boolean;
@@ -54,10 +64,14 @@ export interface CreateData {
 
 export const REASON = 'Nawala ang telepono ng sales rep';
 
+const SALES = ['SALES_MANAGER', 'SALES_REP'];
+
+/** A valid createAccount input; sales roles get a team (required for them, refused for others). */
 export const accountInput = (email: string, roleKey = 'SALES_REP') => ({
   email,
   name: { given: 'Carmela', family: 'Villanueva' },
   roleKey,
+  ...(SALES.includes(roleKey) ? { team: 'NCR' } : {}),
 });
 
 export const rawUser = (id: string) =>

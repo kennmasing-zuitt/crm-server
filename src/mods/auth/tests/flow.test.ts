@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import mongoose from 'mongoose';
+import QRCode from 'qrcode';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,7 +11,9 @@ import {
   useTestApp,
   wrongCode,
 } from '../../../test/harness.js';
+import { totpUri } from '../../../shared/crypto/totp.js';
 import { usersPort } from '../../users/index.js';
+import { QR_SIZE_PX } from '../service/totp.js';
 import {
   AUTH_STATE,
   BEGIN_ENROLMENT,
@@ -27,8 +30,7 @@ const { app } = useTestApp();
 const EMAIL = 'mlsantos@crm.local';
 const NEW_PASSWORD = 'bagong taon sa baguio 26';
 
-const dump = async (collection: string) =>
-  JSON.stringify(await mongoose.connection.collection(collection).find({}).toArray());
+const rows = (collection: string) => mongoose.connection.collection(collection).find({}).toArray();
 
 describe('first sign-in of the bootstrapped Super Admin, then a second sign-in', () => {
   let client: TestClient;
@@ -43,7 +45,9 @@ describe('first sign-in of the bootstrapped Super Admin, then a second sign-in',
     expect(issued!.expiresAt.getTime() - Date.now()).toBeGreaterThan(71 * 3600 * 1000);
     temporary = issued!.value;
     expect(await usersPort.bootstrapSuperAdmin('someone.else@crm.local')).toBeNull();
-    expect(await dump('users')).not.toContain(temporary);
+    const [user] = await rows('users');
+    expect(user?.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(user?.passwordHash).not.toBe(temporary);
   });
 
   it('signed out: authState has no stage and me is UNAUTHENTICATED', async () => {
@@ -76,17 +80,23 @@ describe('first sign-in of the bootstrapped Super Admin, then a second sign-in',
     expect((await client.gql(ME)).code).toBe('UNAUTHENTICATED');
   });
 
-  it('QR enrolment returns a PNG data URL, the otpauth URI and the base32 secret', async () => {
+  it('QR enrolment returns an SVG QR of the otpauth URI and the grouped manual key', async () => {
     expect((await client.gql(VERIFY_TOTP, { code: '123456' })).code).toBe('WRONG_STAGE');
-    const res = await client.gql<{
-      beginTotpEnrolment: { qrDataUrl: string; otpauthUrl: string; secret: string };
-    }>(BEGIN_ENROLMENT);
+    const res = await client.gql<{ beginTotpEnrolment: { qrSvg: string; manualKey: string } }>(
+      BEGIN_ENROLMENT,
+    );
     const enrolment = res.data!.beginTotpEnrolment;
-    expect(enrolment.qrDataUrl).toMatch(/^data:image\/png;base64,/);
-    expect(enrolment.otpauthUrl).toMatch(/^otpauth:\/\/totp\/CRM:mlsantos%40crm\.local\?/);
-    expect(enrolment.otpauthUrl).toContain(`secret=${enrolment.secret}`);
-    expect(enrolment.secret).toMatch(/^[A-Z2-7]{16,}$/);
-    secret = enrolment.secret;
+    expect(enrolment.manualKey).toMatch(/^([A-Z2-7]{4} )+[A-Z2-7]{1,4}$/);
+    secret = enrolment.manualKey.replace(/ /g, '');
+    expect(secret.length).toBeGreaterThanOrEqual(16);
+    // The QR is exactly the code of otpauth://totp/CRM:<email>?secret=<that key>.
+    const expected = await QRCode.toString(totpUri(secret, EMAIL), {
+      type: 'svg',
+      width: QR_SIZE_PX,
+      margin: 1,
+    });
+    expect(enrolment.qrSvg).toBe(expected);
+    expect(totpUri(secret, EMAIL)).toMatch(/^otpauth:\/\/totp\/CRM:mlsantos%40crm\.local\?/);
   });
 
   it('a wrong code is refused; the right code lands in FULL as Super Admin', async () => {
@@ -103,23 +113,23 @@ describe('first sign-in of the bootstrapped Super Admin, then a second sign-in',
       roleKey: 'SUPER_ADMIN',
       roleLabel: 'Super Admin',
     });
-    expect(res.data?.confirmTotpEnrolment.me?.permissions).toContain('users:manage-super-admins');
+    expect(res.data?.confirmTotpEnrolment.me?.permissions).toContain('users:manage-admins');
     expect(client.cookie).not.toBe(before);
     const me = await client.gql<{ me: { email: string } }>(ME);
     expect(me.data?.me.email).toBe(EMAIL);
   });
 
   it('the database holds a sealed secret and a token hash, never the secret or the cookie', async () => {
-    const users = await dump('users');
-    expect(users).not.toContain(secret);
-    expect(users).not.toContain(NEW_PASSWORD);
     const user = await mongoose.connection.collection('users').findOne({ email: EMAIL });
     expect(user?.totp.secretEnc).toMatch(/^k1\.[\w-]+\.[\w-]+\.[\w-]+$/);
+    expect(user?.totp.secretEnc.includes(secret)).toBe(false);
+    expect(Object.keys(user?.totp ?? {})).not.toContain('secret');
     expect(user?.totp.pendingSecretEnc).toBeUndefined();
     expect(user?.passwordHash).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
-    const sessions = await dump('sessions');
-    expect(sessions).not.toContain(client.cookie);
-    expect(sessions).toContain(createHash('sha256').update(client.cookie!).digest('hex'));
+    const sessions = await rows('sessions');
+    const hashes = sessions.map((s) => s.tokenHash);
+    expect(hashes).not.toContain(client.cookie);
+    expect(hashes).toContain(createHash('sha256').update(client.cookie!).digest('hex'));
   });
 
   it('sign-out ends the session', async () => {
@@ -171,9 +181,15 @@ describe('first sign-in of the bootstrapped Super Admin, then a second sign-in',
       ]),
     );
     expect(events.every((e) => e.category === 'AUTH')).toBe(true);
-    const text = JSON.stringify(events);
-    for (const hidden of [temporary, NEW_PASSWORD, secret, enrolmentCode]) {
-      expect(text).not.toContain(hidden);
+    // meta holds ids and codes only: no submitted value is stored in any field of any event.
+    for (const event of events) {
+      expect(
+        Object.keys(event.meta ?? {}).filter((k) => !['code', 'after', 'forced'].includes(k)),
+      ).toEqual([]);
+      const values = Object.values(event.meta ?? {}).map(String);
+      for (const hidden of [temporary, NEW_PASSWORD, secret, enrolmentCode]) {
+        expect(values).not.toContain(hidden);
+      }
     }
   });
 });

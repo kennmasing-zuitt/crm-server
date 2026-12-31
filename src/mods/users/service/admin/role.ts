@@ -5,6 +5,7 @@ import { UserModel } from '../../db/user.model.js';
 import type { ChangeAccountRoleInput } from '../../dto/users.zod.js';
 import {
   assertCanManage,
+  claimAnotherSuperAdmin,
   assertNotSelf,
   isLastSuperAdmin,
   lastGuardedRoles,
@@ -47,13 +48,10 @@ export async function changeAccountRole(
       },
       { session, runValidators: true, ...UNLOCK_ROLE },
     );
-    // Checked again inside the transaction, after the write (two demotions racing).
-    if (leavesGuard && target.status === 'ACTIVE') {
-      const others = await UserModel.exists({
-        roleKey: { $in: lastGuardedRoles() },
-        status: 'ACTIVE',
-      }).session(session);
-      if (!others) throw lastSuperAdmin();
+    // Checked again inside the transaction, with a write that makes racing demotions conflict.
+    const wasGuarded = lastGuardedRoles().some((role) => role === target.roleKey);
+    if (leavesGuard && wasGuarded && target.status === 'ACTIVE') {
+      await claimAnotherSuperAdmin(id, session);
     }
   });
   await ctx.audit({

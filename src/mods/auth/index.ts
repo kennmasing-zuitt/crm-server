@@ -26,7 +26,7 @@ export const authPort: AuthPort = {
 
 export const authModule: AppModule = {
   name: 'auth',
-  permissions: [],
+  permissions: ['security:manage'],
   resolvers: {
     Query: { authState, me, securitySettings },
     Mutation: {

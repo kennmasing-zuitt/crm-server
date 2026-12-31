@@ -193,7 +193,7 @@ describe('audit_events is append-only', () => {
       () => AuditEventModel.findByIdAndDelete(id),
       () => doc.deleteOne(),
       () => {
-        doc.outcome = 'DENIED';
+        doc.action = 'users.renamed';
         return doc.save();
       },
     ];

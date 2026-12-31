@@ -6,7 +6,8 @@
       "kind": "ADMIN",
       "rank": 3,
       "home": "/admin/accounts",
-      "hasTeam": false
+      "hasTeam": false,
+      "isAgent": false
     },
     {
       "key": "REGULAR_ADMIN",
@@ -14,7 +15,8 @@
       "kind": "ADMIN",
       "rank": 2,
       "home": "/admin/accounts",
-      "hasTeam": false
+      "hasTeam": false,
+      "isAgent": false
     },
     {
       "key": "SUPPORT_ADMIN",
@@ -22,7 +24,8 @@
       "kind": "ADMIN",
       "rank": 1,
       "home": "/admin/accounts",
-      "hasTeam": false
+      "hasTeam": false,
+      "isAgent": false
     },
     {
       "key": "SALES_MANAGER",

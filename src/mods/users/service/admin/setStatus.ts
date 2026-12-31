@@ -5,6 +5,7 @@ import { UserModel } from '../../db/user.model.js';
 import type { SetAccountStatusInput } from '../../dto/users.zod.js';
 import {
   assertCanManage,
+  claimAnotherSuperAdmin,
   assertNotSelf,
   isLastSuperAdmin,
   lastGuardedRoles,
@@ -34,14 +35,8 @@ export async function setAccountStatus(
       { $set: { status }, ...(disabling ? { $inc: { sessionEpoch: 1 } } : {}) },
       { session },
     );
-    // Checked again inside the transaction, after the write (two disables racing).
-    if (guarded) {
-      const others = await UserModel.exists({
-        roleKey: { $in: lastGuardedRoles() },
-        status: 'ACTIVE',
-      }).session(session);
-      if (!others) throw lastSuperAdmin();
-    }
+    // Checked again inside the transaction, with a write that makes racing disables conflict.
+    if (guarded) await claimAnotherSuperAdmin(id, session);
   });
   await ctx.audit({
     action: 'users.set-status',

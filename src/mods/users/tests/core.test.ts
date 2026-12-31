@@ -31,15 +31,31 @@ describe('user model', () => {
         .select('totp')
         .lean(),
       await UserModel.findOne({ 'totp.pendingAt': { $exists: true } }).lean(),
-    ]) {
-      const text = JSON.stringify(doc);
-      expect(text).not.toMatch(/passwordHash|secretEnc|pendingSecretEnc|argon2/);
+    ].flat()) {
+      const row = doc as { totp?: object } | null;
+      expect(row).not.toHaveProperty('passwordHash');
+      expect(row?.totp ?? {}).not.toHaveProperty('secretEnc');
+      expect(row?.totp ?? {}).not.toHaveProperty('pendingSecretEnc');
     }
     const narrowed = await UserModel.findById(user.id).select('email totp').lean();
     expect(narrowed?.totp?.enabledAt).toBeInstanceOf(Date);
     const asked = await UserModel.findById(user.id).select('+totp.secretEnc').lean();
     expect(asked?.totp?.secretEnc).toMatch(/^k1\./);
-    expect(JSON.stringify(await usersPort.getAuthUser(user.id))).not.toMatch(/argon2|k1\./);
+    const authUser = await usersPort.getAuthUser(user.id);
+    expect(Object.keys(authUser ?? {}).sort()).toEqual(
+      [
+        'email',
+        'id',
+        'lastSignInAt',
+        'mustChangePassword',
+        'name',
+        'roleKey',
+        'sessionEpoch',
+        'status',
+        'team',
+        'totpEnrolled',
+      ].sort(),
+    );
   });
 
   it('email is unique and stored lowercase', async () => {
@@ -77,7 +93,7 @@ describe('users port', () => {
     const stored = await raw(created.id);
     expect(stored).toMatchObject({ mustChangePassword: true, status: 'ACTIVE', sessionEpoch: 0 });
     expect(stored?.passwordHash).toMatch(/^\$argon2id\$/);
-    expect(JSON.stringify(stored)).not.toContain(created.temporaryPassword.value);
+    expect(Object.values(stored ?? {}).map(String)).not.toContain(created.temporaryPassword.value);
     const user = await usersPort.verifyCredentials(
       'cvillanueva@crm.local',
       created.temporaryPassword.value,

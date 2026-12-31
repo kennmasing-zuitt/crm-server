@@ -1,3 +1,5 @@
+import type { ClientSession } from 'mongoose';
+
 import { AppError } from '../../../../core/errors/AppError.js';
 import type { RequestContext } from '../../../../core/graphql/context.js';
 import { requirePrincipal } from '../../../../shared/authz/requirePermission.js';
@@ -56,6 +58,23 @@ export async function isLastSuperAdmin(id: string, roleKey: string): Promise<boo
     status: 'ACTIVE',
   });
   return !others;
+}
+
+/**
+ * Inside the transaction that takes `id` out of the guarded roles (disable, demote): claims
+ * another active guarded account by writing to it. Two transactions that each remove one of the
+ * last two Super Admins then write the same document, so MongoDB aborts one with a write conflict
+ * (snapshot isolation alone would let both commit); its retry finds no other and throws.
+ */
+export async function claimAnotherSuperAdmin(id: string, session: ClientSession): Promise<void> {
+  const other = await UserModel.findOneAndUpdate(
+    { _id: { $ne: id }, roleKey: { $in: lastGuardedRoles() }, status: 'ACTIVE' },
+    { $set: { updatedAt: new Date() } },
+    { session, timestamps: false },
+  )
+    .select('_id')
+    .lean();
+  if (!other) throw lastSuperAdmin();
 }
 
 export const lastSuperAdmin = () =>

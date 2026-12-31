@@ -60,7 +60,7 @@ describe('CSRF and request limits', () => {
     const get = await request(app()).get('/graphql?query=%7Bhealth%7D').set('x-crm-client', 'web');
     expect(get.status).toBe(405);
     const form = await post().type('form').send({ query: '{ health }' });
-    expect(form.status).toBe(400);
+    expect(form.status).toBe(415);
     const batch = await post().send([{ query: '{ health }' }, { query: '{ health }' }]);
     expect(batch.status).toBe(400);
   });
@@ -74,7 +74,12 @@ describe('CSRF and request limits', () => {
     expect(big.body.errors[0].extensions.code).toBe('VALIDATION_ERROR');
     const broken = await post().set('Content-Type', 'application/json').send('{"query": ');
     expect(broken.status).toBe(400);
-    expect(JSON.stringify(broken.body)).not.toMatch(/SyntaxError|at JSON/);
+    expect(broken.body.errors).toEqual([
+      {
+        message: 'The request body is not valid JSON.',
+        extensions: { code: 'VALIDATION_ERROR' },
+      },
+    ]);
   });
 
   it('accepts a query 8 levels deep and refuses 9', async () => {
@@ -83,7 +88,8 @@ describe('CSRF and request limits', () => {
     const eight = '{ a { b { c { d { e { f { g { h } } } } } } } }';
     const nine = '{ a { b { c { d { e { f { g { h { i } } } } } } } } }';
     const atLimit = await post().send({ query: eight });
-    expect(JSON.stringify(atLimit.body)).not.toMatch(/nested \d+ levels/);
+    const messages = atLimit.body.errors.map((e: { message: string }) => e.message);
+    expect(messages.some((m: string) => /nested \d+ levels/.test(m))).toBe(false);
     const over = await post().send({ query: nine });
     expect(over.status).toBe(400);
     expect(over.body.errors.map((e: { message: string }) => e.message).join(' ')).toMatch(
@@ -125,7 +131,14 @@ describe('error contract', () => {
     client.cookie = (await makeSession(rep.id)).token;
     const res = await client.gql('{ boom }');
     expect(res.code).toBe('INTERNAL_ERROR');
-    expect(JSON.stringify(res.errors)).not.toMatch(/E11000|duplicate|users|stack/i);
+    expect(res.errors).toEqual([
+      {
+        message: 'Something went wrong on the server.',
+        path: ['boom'],
+        locations: [{ line: 1, column: 3 }],
+        extensions: { code: 'INTERNAL_ERROR', requestId: expect.any(String) },
+      },
+    ]);
   });
 });
 
@@ -148,7 +161,7 @@ describe('audit is fail-closed', () => {
     const res = await refused.gql(query);
     expect(res.code).toBe('INTERNAL_ERROR');
     expect(res.data).toBeNull();
-    expect(JSON.stringify(res.errors)).not.toContain('Call back');
+    expect(res.errors.map((e) => e.message)).toEqual(['Something went wrong on the server.']);
   });
 });
 

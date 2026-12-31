@@ -29,4 +29,10 @@ export function lockFields(schema: Schema, fields: readonly string[]): void {
     const touched = fields.find((field) => !unlocked.includes(field) && touches(field));
     if (touched) throw new Error(`${touched} is immutable: it is fixed at creation.`);
   });
+  // document.save() of an existing document never changes a locked field.
+  schema.pre('save', function () {
+    if (this.isNew) return;
+    const touched = fields.find((field) => this.isModified(field));
+    if (touched) throw new Error(`${touched} is immutable: it is fixed at creation.`);
+  });
 }

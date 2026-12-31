@@ -37,71 +37,24 @@ export interface RoleDef {
   isAgent: boolean;
 }
 
+const role = (
+  label: string,
+  kind: RoleKind,
+  rank: number,
+  home: string,
+  flags: { team?: boolean; agent?: boolean } = {},
+): RoleDef => ({ label, kind, rank, home, hasTeam: !!flags.team, isAgent: !!flags.agent });
+
+const ADMIN_HOME = '/admin/accounts';
 export const ROLES: Record<RoleKey, RoleDef> = {
-  SUPER_ADMIN: {
-    label: 'Super Admin',
-    kind: 'ADMIN',
-    rank: 3,
-    home: '/admin/accounts',
-    hasTeam: false,
-    isAgent: false,
-  },
-  REGULAR_ADMIN: {
-    label: 'Regular Admin',
-    kind: 'ADMIN',
-    rank: 2,
-    home: '/admin/accounts',
-    hasTeam: false,
-    isAgent: false,
-  },
-  SUPPORT_ADMIN: {
-    label: 'Support Admin',
-    kind: 'ADMIN',
-    rank: 1,
-    home: '/admin/accounts',
-    hasTeam: false,
-    isAgent: false,
-  },
-  SALES_MANAGER: {
-    label: 'Sales Manager',
-    kind: 'USER',
-    rank: 0,
-    home: '/today',
-    hasTeam: true,
-    isAgent: false,
-  },
-  SALES_REP: {
-    label: 'Sales Rep',
-    kind: 'USER',
-    rank: 0,
-    home: '/today',
-    hasTeam: true,
-    isAgent: false,
-  },
-  MARKETING: {
-    label: 'Marketing',
-    kind: 'USER',
-    rank: 0,
-    home: '/segments',
-    hasTeam: false,
-    isAgent: false,
-  },
-  SUPPORT_AGENT: {
-    label: 'Support Agent',
-    kind: 'USER',
-    rank: 0,
-    home: '/today',
-    hasTeam: false,
-    isAgent: true,
-  },
-  VIEWER: {
-    label: 'Viewer',
-    kind: 'USER',
-    rank: 0,
-    home: '/today',
-    hasTeam: false,
-    isAgent: false,
-  },
+  SUPER_ADMIN: role('Super Admin', 'ADMIN', 3, ADMIN_HOME),
+  REGULAR_ADMIN: role('Regular Admin', 'ADMIN', 2, ADMIN_HOME),
+  SUPPORT_ADMIN: role('Support Admin', 'ADMIN', 1, ADMIN_HOME),
+  SALES_MANAGER: role('Sales Manager', 'USER', 0, '/today', { team: true }),
+  SALES_REP: role('Sales Rep', 'USER', 0, '/today', { team: true }),
+  MARKETING: role('Marketing', 'USER', 0, '/segments'),
+  SUPPORT_AGENT: role('Support Agent', 'USER', 0, '/today', { agent: true }),
+  VIEWER: role('Viewer', 'USER', 0, '/today'),
 };
 
 /**

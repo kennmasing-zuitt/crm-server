@@ -71,7 +71,7 @@ describe('audit events are append-only', () => {
       () => AuditEventModel.findOneAndDelete({ _id: id }),
       () => AuditEventModel.findByIdAndDelete(id),
       () => doc.deleteOne(),
-      () => doc.set('outcome', 'DENIED').save(),
+      () => doc.set('action', 'users.renamed').save(),
     ];
     for (const attempt of attempts) {
       await expect(Promise.resolve().then(attempt)).rejects.toThrow(/append-only/);

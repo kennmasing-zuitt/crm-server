@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync } from 'node:fs';
 
 import { buildSchema } from 'graphql';
 import { describe, expect, it } from 'vitest';
@@ -13,6 +14,8 @@ import { composeGraph, readSchema } from '../graph.js';
 const sdl = readSchema();
 const schema = buildSchema(sdl);
 const graph = composeGraph();
+// Plan C section 7: roles, users, auth, audit, timeline, search come first, in this order.
+const PLATFORM_ORDER = ['roles', 'users', 'auth', 'audit', 'timeline', 'search'];
 
 describe('the composed contract', () => {
   it('is generated, never committed: schema.graphql and src/generated are not tracked', () => {
@@ -23,11 +26,16 @@ describe('the composed contract', () => {
     expect(tracked).toContain('src/mods/users/users.graphql');
   });
 
-  it('contains every module, each registered once', () => {
-    expect(modules.map((m) => m.name).sort()).toEqual(['audit', 'auth', 'roles', 'users']);
-    for (const name of modules.map((m) => m.name)) {
-      expect(sdl).toContain(`# ---- src/mods/${name}/${name}.graphql`);
-    }
+  it('registers every module folder that has SDL exactly once, in plan C seed order', () => {
+    const names = modules.map((m) => m.name);
+    expect(new Set(names).size).toBe(names.length);
+    const withSdl = readdirSync('src/mods', { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(`src/mods/${d.name}/${d.name}.graphql`))
+      .map((d) => d.name);
+    expect([...names].sort()).toEqual(withSdl.sort());
+    for (const name of names) expect(sdl).toContain(`# ---- src/mods/${name}/${name}.graphql`);
+    const platform = names.filter((n) => PLATFORM_ORDER.includes(n));
+    expect(platform).toEqual(PLATFORM_ORDER.filter((n) => names.includes(n)));
   });
 
   it('every root field has an @auth rule and a guarded resolver', () => {
@@ -73,9 +81,10 @@ describe('the composed contract', () => {
     );
     expect(audited.map((r) => r.field).sort()).toEqual([
       'account',
+      'changeAccountRole',
       'createAccount',
       'issueTemporaryPassword',
-      'resetAuthenticator',
+      'resetTotp',
       'setAccountStatus',
       'unlockAccount',
       'updateAccount',
