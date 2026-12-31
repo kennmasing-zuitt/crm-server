@@ -1,0 +1,135 @@
+enum ActivityKind {
+  EMAIL
+  CALL
+  MEETING
+  NOTE
+  TASK
+}
+"EMAIL and CALL only."
+enum Direction {
+  IN
+  OUT
+}
+enum CallOutcome {
+  CONNECTED
+  NO_ANSWER
+  VOICEMAIL
+  BUSY
+}
+"The linked records the caller may read (others are left out)."
+type ActivityLinks {
+  contacts: [RecordRef!]!
+  company: RecordRef
+  deal: RecordRef
+  ticket: RecordRef
+}
+"A logged email, call, meeting or note, or a task. Written to every linked record's timeline."
+type Activity {
+  id: ID!
+  kind: ActivityKind!
+  subject: String!
+  body: String!
+  occurredAt: DateTime!
+  durationMin: Int
+  direction: Direction
+  callOutcome: CallOutcome
+  "TASK only."
+  dueOn: Date
+  "TASK only; null while open."
+  doneAt: DateTime
+  "TASK only."
+  assignee: UserRef
+  links: ActivityLinks!
+  "Who logged it."
+  owner: UserRef!
+  version: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+type ActivityPage {
+  items: [Activity!]!
+  "Null on the last page."
+  nextCursor: String
+}
+"""
+My day (Manila today), one screen. Each part checks its own key and returns [] without it:
+tasks need activities:read, deals deals:read, tickets tickets:read. Each list holds at most 50.
+"""
+type MyDay {
+  "Open tasks assigned to me, due today."
+  tasksDue: [Activity!]!
+  "Open tasks assigned to me, due before today."
+  overdue: [Activity!]!
+  "Stale open deals in my deals:read scope."
+  staleDeals: [Deal!]!
+  "Open deals in my scope whose follow-up is due."
+  followUps: [Deal!]!
+  "Open tickets in my scope whose first-response SLA is BREACHED or AT_RISK."
+  breachingTickets: [Ticket!]!
+}
+"At least one link (LINK_REQUIRED); every linked record must be readable by the caller. contactIds ≤10."
+input ActivityLinksInput {
+  contactIds: [ID!]
+  companyId: ID
+  dealId: ID
+  ticketId: ID
+}
+"""
+subject 1-160, body 0-5000 (trim + NFC); occurredAt defaults to now and may not be in the future
+for EMAIL/CALL/MEETING/NOTE; durationMin 0-1440; direction for EMAIL/CALL; callOutcome for
+CALL; dueOn and assigneeId for TASK (assigneeId defaults to the caller and must be active).
+followUpOn (CALL, MEETING; today or later, Manila) also creates an open TASK due that day,
+assigned to the caller, with the same links.
+"""
+input LogActivityInput {
+  kind: ActivityKind!
+  subject: String!
+  body: String
+  occurredAt: DateTime
+  durationMin: Int
+  direction: Direction
+  callOutcome: CallOutcome
+  dueOn: Date
+  assigneeId: ID
+  links: ActivityLinksInput!
+  followUpOn: Date
+}
+"Same limits as LogActivityInput. kind and links are fixed at creation."
+input UpdateActivityInput {
+  subject: String!
+  body: String
+  occurredAt: DateTime
+  durationMin: Int
+  direction: Direction
+  callOutcome: CallOutcome
+  dueOn: Date
+  assigneeId: ID
+}
+extend type Query {
+  """
+  The activities linked to one record, newest first; first 1-50 (default 20). NOT_FOUND when
+  the record is missing or not readable by the caller.
+  """
+  activities(
+    ref: RecordRefInput!
+    kinds: [ActivityKind!]
+    cursor: String
+    first: Int = 20
+  ): ActivityPage! @auth(requires: "activities:read")
+  "My tasks by due date; open = true (default) open only, false done only. [] without activities:read."
+  myTasks(open: Boolean = true, cursor: String, first: Int = 20): ActivityPage!
+    @auth(requires: "session:full")
+  myDay: MyDay! @auth(requires: "session:full")
+}
+extend type Mutation {
+  logActivity(input: LogActivityInput!): Activity! @auth(requires: "activities:write")
+  "VERSION_CONFLICT when expectedVersion is stale. Only activities inside the caller's scope."
+  updateActivity(id: ID!, expectedVersion: Int!, input: UpdateActivityInput!): Activity!
+    @auth(requires: "activities:write")
+  """
+  Marks an open task done (TASK_STATE when it is not a task or already done). followUpOn
+  (today or later) creates the next task with the same subject, links and assignee.
+  """
+  completeTask(id: ID!, expectedVersion: Int!, followUpOn: Date): Activity!
+    @auth(requires: "activities:write")
+}

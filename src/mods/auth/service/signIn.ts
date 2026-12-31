@@ -12,7 +12,10 @@ export async function signIn(
   try {
     user = await usersPort.verifyCredentials(input.email, input.password);
   } catch (error) {
-    return auditFailure(ctx, 'auth.sign-in', error, undefined, { email: input.email });
+    // The submitted email is not stored (it may be a mistyped password); the account id is,
+    // when the email names one.
+    const known = await usersPort.byEmail(input.email);
+    return auditFailure(ctx, 'auth.sign-in', error, known ?? undefined);
   }
   return advance(ctx, user, stageAfterPassword(user));
 }

@@ -1,0 +1,14 @@
+"One search result: a record the caller may read"
+type SearchHit {
+  type: RecordType!
+  id: ID!
+  title: String!
+  "One quiet line under the title; null when none"
+  subtitle: String
+}
+extend type Query {
+  "q is 2-60 characters. At most `first` (1-8) hits per record type, grouped by type in RecordType order."
+  search(q: String!, types: [RecordType!], first: Int = 8): [SearchHit!]!
+    @auth(requires: "session:full")
+    @limit(bucket: SEARCH)
+}

@@ -1,0 +1,242 @@
+{
+  "kinds": [
+    {
+      "kind": "CONTACT_CREATED",
+      "subject": "CONTACT",
+      "activity": false,
+      "meta": []
+    },
+    {
+      "kind": "CONTACT_UPDATED",
+      "subject": "CONTACT",
+      "activity": false,
+      "meta": [
+        "fields"
+      ]
+    },
+    {
+      "kind": "CONTACT_COMPANY_CHANGED",
+      "subject": "CONTACT",
+      "activity": false,
+      "meta": [
+        "companyId"
+      ]
+    },
+    {
+      "kind": "CONTACT_ARCHIVED",
+      "subject": "CONTACT",
+      "activity": false,
+      "meta": []
+    },
+    {
+      "kind": "COMPANY_CREATED",
+      "subject": "COMPANY",
+      "activity": false,
+      "meta": []
+    },
+    {
+      "kind": "COMPANY_UPDATED",
+      "subject": "COMPANY",
+      "activity": false,
+      "meta": [
+        "fields"
+      ]
+    },
+    {
+      "kind": "COMPANY_ARCHIVED",
+      "subject": "COMPANY",
+      "activity": false,
+      "meta": []
+    },
+    {
+      "kind": "DEAL_CREATED",
+      "subject": "DEAL",
+      "activity": false,
+      "meta": [
+        "stage"
+      ]
+    },
+    {
+      "kind": "DEAL_UPDATED",
+      "subject": "DEAL",
+      "activity": false,
+      "meta": [
+        "fields"
+      ]
+    },
+    {
+      "kind": "DEAL_STAGE_CHANGED",
+      "subject": "DEAL",
+      "activity": false,
+      "meta": [
+        "from",
+        "to"
+      ]
+    },
+    {
+      "kind": "DEAL_WON",
+      "subject": "DEAL",
+      "activity": false,
+      "meta": [
+        "from"
+      ]
+    },
+    {
+      "kind": "DEAL_LOST",
+      "subject": "DEAL",
+      "activity": false,
+      "meta": [
+        "from",
+        "lostReason"
+      ]
+    },
+    {
+      "kind": "DEAL_REASSIGNED",
+      "subject": "DEAL",
+      "activity": false,
+      "meta": [
+        "fromOwnerId",
+        "toOwnerId"
+      ]
+    },
+    {
+      "kind": "DEAL_FOLLOW_UP_SET",
+      "subject": "DEAL",
+      "activity": false,
+      "meta": [
+        "followUpOn"
+      ]
+    },
+    {
+      "kind": "DEAL_FOLLOW_UP_CLEARED",
+      "subject": "DEAL",
+      "activity": false,
+      "meta": []
+    },
+    {
+      "kind": "EMAIL_LOGGED",
+      "subject": "ACTIVITY",
+      "activity": true,
+      "meta": [
+        "direction"
+      ]
+    },
+    {
+      "kind": "CALL_LOGGED",
+      "subject": "ACTIVITY",
+      "activity": true,
+      "meta": [
+        "direction",
+        "callOutcome"
+      ]
+    },
+    {
+      "kind": "MEETING_LOGGED",
+      "subject": "ACTIVITY",
+      "activity": true,
+      "meta": []
+    },
+    {
+      "kind": "NOTE_LOGGED",
+      "subject": "ACTIVITY",
+      "activity": true,
+      "meta": []
+    },
+    {
+      "kind": "TASK_CREATED",
+      "subject": "ACTIVITY",
+      "activity": false,
+      "meta": [
+        "dueOn",
+        "assigneeId"
+      ]
+    },
+    {
+      "kind": "TASK_COMPLETED",
+      "subject": "ACTIVITY",
+      "activity": true,
+      "meta": []
+    },
+    {
+      "kind": "ACTIVITY_UPDATED",
+      "subject": "ACTIVITY",
+      "activity": false,
+      "meta": [
+        "fields"
+      ]
+    },
+    {
+      "kind": "TICKET_OPENED",
+      "subject": "TICKET",
+      "activity": false,
+      "meta": [
+        "ref",
+        "priority"
+      ]
+    },
+    {
+      "kind": "TICKET_REPLIED",
+      "subject": "TICKET",
+      "activity": true,
+      "meta": [
+        "ref"
+      ]
+    },
+    {
+      "kind": "TICKET_NOTE_ADDED",
+      "subject": "TICKET",
+      "activity": false,
+      "meta": [
+        "ref"
+      ]
+    },
+    {
+      "kind": "TICKET_ASSIGNED",
+      "subject": "TICKET",
+      "activity": false,
+      "meta": [
+        "ref",
+        "assigneeId"
+      ]
+    },
+    {
+      "kind": "TICKET_STATUS_CHANGED",
+      "subject": "TICKET",
+      "activity": false,
+      "meta": [
+        "ref",
+        "from",
+        "to"
+      ]
+    },
+    {
+      "kind": "TICKET_CLOSED",
+      "subject": "TICKET",
+      "activity": false,
+      "meta": [
+        "ref"
+      ]
+    },
+    {
+      "kind": "TICKET_CSAT_RECEIVED",
+      "subject": "TICKET",
+      "activity": false,
+      "meta": [
+        "ref",
+        "score"
+      ]
+    },
+    {
+      "kind": "CAMPAIGN_SENT",
+      "subject": "CAMPAIGN",
+      "activity": false,
+      "meta": []
+    },
+    {
+      "kind": "SEGMENT_CREATED",
+      "subject": "SEGMENT",
+      "activity": false,
+      "meta": []
+    }
+  ]
+}

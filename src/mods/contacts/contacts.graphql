@@ -1,0 +1,109 @@
+enum Lifecycle {
+  LEAD
+  PROSPECT
+  CUSTOMER
+  CHURNED
+}
+enum ContactSource {
+  WEB
+  REFERRAL
+  EVENT
+  OUTBOUND
+  OTHER
+}
+enum Gender {
+  FEMALE
+  MALE
+  OTHER
+  UNDISCLOSED
+}
+"""
+A person. For roles whose contact reads are masked (Support Admin, Viewer: DECISIONS row 13)
+masked is true, email and phone carry a masked form (j•••@gmail.com, +63•••••4567) and
+birthDate is null.
+"""
+type Contact {
+  id: ID!
+  name: PersonName!
+  email: String
+  "E.164"
+  phone: String
+  jobTitle: String
+  companyId: ID
+  "Null when there is no company or the caller may not read it."
+  company: RecordRef
+  owner: UserRef!
+  lifecycle: Lifecycle!
+  source: ContactSource
+  birthDate: Date
+  gender: Gender
+  city: String
+  province: String
+  "ISO 3166-1 alpha-2"
+  country: String!
+  tags: [String!]!
+  masked: Boolean!
+  lastActivityAt: DateTime
+  archived: Boolean!
+  version: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+type ContactPage {
+  items: [Contact!]!
+  "Matches for the filter inside the caller's scope."
+  total: Int!
+  "Null on the last page."
+  nextCursor: String
+}
+input ContactFilter {
+  "2-60 characters; name, email or phone prefix."
+  q: String
+  ownerId: ID
+  lifecycle: Lifecycle
+  companyId: ID
+  "1-30 characters, exact tag."
+  tag: String
+  "Default false: archived contacts are left out."
+  archived: Boolean = false
+}
+"""
+Lengths after trim + NFC. name.given/family 1-60; email ≤254 (unique: CONTACT_EMAIL_TAKEN);
+phone E.164 ≤16; jobTitle ≤80; city/province ≤60; country 2 letters (default PH);
+tags ≤20 × 1-30; birthDate 1900-01-01..today (Manila). ownerId defaults to the caller and must
+be an active account inside the caller's contacts:write scope (OWNER_NOT_ELIGIBLE).
+"""
+input ContactInput {
+  name: PersonNameInput!
+  email: String
+  phone: String
+  jobTitle: String
+  companyId: ID
+  ownerId: ID
+  lifecycle: Lifecycle = LEAD
+  source: ContactSource
+  birthDate: Date
+  gender: Gender
+  city: String
+  province: String
+  country: String
+  tags: [String!]
+}
+extend type Query {
+  "first 1-50 (default 20), ordered by family then given name."
+  contacts(filter: ContactFilter, cursor: String, first: Int = 20): ContactPage!
+    @auth(requires: "contacts:read")
+  "NOT_FOUND when missing or outside the caller's scope."
+  contact(id: ID!): Contact! @auth(requires: "contacts:read")
+}
+extend type Mutation {
+  createContact(input: ContactInput!): Contact! @auth(requires: "contacts:write")
+  "Replaces every field of the form. VERSION_CONFLICT when expectedVersion is stale."
+  updateContact(id: ID!, expectedVersion: Int!, input: ContactInput!): Contact!
+    @auth(requires: "contacts:write")
+  "Never a hard delete; the contact leaves lists and search."
+  archiveContact(id: ID!, expectedVersion: Int!): Contact! @auth(requires: "contacts:write")
+  "companyId null clears the link. The company must be readable by the caller."
+  setContactCompany(id: ID!, expectedVersion: Int!, companyId: ID): Contact!
+    @auth(requires: "contacts:write")
+}

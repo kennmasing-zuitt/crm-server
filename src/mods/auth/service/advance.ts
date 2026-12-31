@@ -4,7 +4,8 @@ import type { AuthState } from '../../../generated/graphql.js';
 import { type AuthUser, usersPort } from '../../users/index.js';
 import { actorOf } from './identity.js';
 import { meOf } from './me.js';
-import { createSession, deleteSession } from './sessions.js';
+import { endSession } from './sessionEnd.js';
+import { createSession } from './sessions.js';
 
 /** The stage a user with a correct password lands in. Every account needs its authenticator. */
 export function stageAfterPassword(user: AuthUser): SessionStage {
@@ -18,7 +19,7 @@ export async function issueSession(
   user: AuthUser,
   stage: SessionStage,
 ): Promise<void> {
-  if (ctx.session) await deleteSession(ctx.session.id);
+  if (ctx.session) await endSession(ctx.session.id);
   const token = await createSession({ userId: user.id, epoch: user.sessionEpoch, stage }, ctx);
   ctx.setSessionCookie(token);
 }
@@ -49,7 +50,10 @@ export async function sessionUser(ctx: RequestContext): Promise<AuthUser> {
   return user;
 }
 
-/** Writes a FAILURE event for an AppError, then rethrows whatever was thrown. */
+/**
+ * Writes a FAILURE event for an AppError (plus an `auth.lockout` event when this failure locked
+ * the account), then rethrows whatever was thrown. `meta` holds ids and codes only.
+ */
 export async function auditFailure(
   ctx: RequestContext,
   action: string,
@@ -58,14 +62,20 @@ export async function auditFailure(
   meta: Record<string, unknown> = {},
 ): Promise<never> {
   if (error instanceof AppError) {
-    await ctx.audit({
-      action,
-      outcome: 'FAILURE',
+    const who = {
       actor: user ? actorOf(user) : undefined,
       targetId: user?.id,
-      targetType: user ? 'USER' : undefined,
-      meta: { ...meta, code: error.code },
-    });
+      targetType: user ? ('USER' as const) : undefined,
+    };
+    await ctx.audit({ action, outcome: 'FAILURE', ...who, meta: { ...meta, code: error.code } });
+    if (error.lockedNow) {
+      await ctx.audit({
+        action: 'auth.lockout',
+        outcome: 'SUCCESS',
+        ...who,
+        meta: { after: action },
+      });
+    }
   }
   throw error;
 }

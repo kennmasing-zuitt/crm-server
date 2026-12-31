@@ -1,6 +1,15 @@
 enum AuditCategory {
+  "Sign-in, sign-out, TOTP, lockout"
   AUTH
+  "Account changes: create, role, status, unlock, 2FA reset"
   ACCOUNT
+  "Refusals (DENIED with a reason) and security settings"
+  SECURITY
+}
+enum DenyReason {
+  PERMISSION
+  SCOPE
+  RANK
 }
 enum AuditOutcome {
   SUCCESS
@@ -13,6 +22,8 @@ type AuditEvent {
   category: AuditCategory!
   action: String!
   outcome: AuditOutcome!
+  "Set only for DENIED"
+  reason: DenyReason
   actorId: ID
   actorName: String
   actorRoleLabel: String
@@ -36,10 +47,9 @@ input AuditFilter {
   outcome: AuditOutcome
 }
 extend type Query {
+  "Super Admin only (plan C section 4 audit:read)"
   auditEvents(filter: AuditFilter, page: Int = 1, pageSize: Int = 50): AuditEventPage!
     @auth(requires: "audit:read")
-  securityAuditEvents(filter: AuditFilter, page: Int = 1, pageSize: Int = 50): AuditEventPage!
-    @auth(requires: "audit:read-security")
   myAccountActivity(page: Int = 1, pageSize: Int = 20): AuditEventPage!
     @auth(requires: "session:full")
 }

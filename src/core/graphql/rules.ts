@@ -9,7 +9,7 @@ import {
 import type { SessionStage } from './context.js';
 
 export type RootType = 'Query' | 'Mutation';
-export type LimitBucket = 'AUTH' | 'SENSITIVE';
+export type LimitBucket = 'AUTH' | 'SENSITIVE' | 'SEARCH' | 'AI';
 const STAGES: readonly string[] = ['PASSWORD_CHANGE', 'TOTP_ENROLMENT', 'TOTP_CHALLENGE', 'FULL'];
 
 export type Requirement =
@@ -49,7 +49,7 @@ function requirement(raw: string, where: string, known: ReadonlySet<string>): Re
   }
   if (known.has(raw)) return { kind: 'permission', key: raw };
   throw new Error(
-    `${where}: @auth(requires: "${raw}") is not a permission key in src/mods/roles/permissions.ts.`,
+    `${where}: @auth(requires: "${raw}") is not a permission key in src/mods/roles/table.ts.`,
   );
 }
 

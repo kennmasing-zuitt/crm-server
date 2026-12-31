@@ -22,6 +22,7 @@ function ctxOf(overrides: Partial<RequestContext> & { stage?: SessionStage } = {
     email: 'sales-rep@crm.local',
     roleKey: 'SALES_REP',
     name: { given: 'Antonio', family: 'Bautista' },
+    team: 'NCR',
     lastSignInAt: null,
   };
   const ctx: RequestContext = {
@@ -31,6 +32,11 @@ function ctxOf(overrides: Partial<RequestContext> & { stage?: SessionStage } = {
     session: stage ? { id: 's1', userId: person.id, stage } : null,
     principal: stage === 'FULL' ? person : null,
     permissions: new Set<string>(),
+    scopes: new Map(),
+    teamMemberIds: async () => [],
+    timeline: { add: async () => Promise.reject(new Error('no')), addMany: async () => 0 },
+    records: { canRead: async () => false, describe: async () => [] },
+    search: async () => [],
     audit: async (event) => {
       events.push(event);
     },
@@ -166,11 +172,29 @@ describe('step 2: session and stage', () => {
 });
 
 describe('step 3: permission', () => {
-  it('FORBIDDEN without the key, and the refusal is audited as DENIED', async () => {
+  it('FORBIDDEN without the key, audited DENIED with reason PERMISSION (graft 7)', async () => {
     const guarded = build();
     const { ctx, events } = ctxOf({ stage: 'FULL' });
     expect(await codeOf(call(guarded, 'Query', 'note')({ id: NOTE_ID }, ctx))).toBe('FORBIDDEN');
-    expect(events).toEqual([{ action: 'users.view', outcome: 'DENIED', targetId: NOTE_ID }]);
+    expect(events).toEqual([
+      {
+        action: 'security.denied-permission',
+        outcome: 'DENIED',
+        reason: 'PERMISSION',
+        category: 'SECURITY',
+        targetType: 'RECORD',
+        targetId: NOTE_ID,
+        meta: { field: 'Query.note', key: 'users:read' },
+      },
+    ]);
+  });
+
+  it('a field without @audit is audited on refusal too, and a malformed id is not stored', async () => {
+    const guarded = build();
+    const { ctx, events } = ctxOf({ stage: 'FULL' });
+    expect(await codeOf(call(guarded, 'Mutation', 'write')({ id: 'x' }, ctx))).toBe('FORBIDDEN');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ reason: 'PERMISSION', targetId: undefined });
   });
 });
 

@@ -17,6 +17,21 @@ import {
   UPDATE,
 } from '../service/admin/tests/docs.js';
 
+// Exactly the Account fields asked for: no hash, no sealed secret can ride along.
+const ACCOUNT_KEYS = [
+  'createdAt',
+  'email',
+  'id',
+  'lastSignInAt',
+  'lockedUntil',
+  'mustChangePassword',
+  'name',
+  'roleKey',
+  'roleLabel',
+  'status',
+  'team',
+  'totpEnrolled',
+];
 const { app } = useTestApp();
 const fieldsOf = (res: GqlResult<unknown>) =>
   (res.errors[0]?.extensions.fields ?? []) as { path: string; rule: string }[];
@@ -49,7 +64,8 @@ describe('createAccount', () => {
     expect(hours).toBeLessThanOrEqual(72);
     const stored = await rawUser(account.id);
     expect(String(stored?.createdBy)).toBe(admin.user.id);
-    expect(JSON.stringify(stored)).not.toContain(temporaryPassword.value);
+    expect(stored?.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(Object.values(stored ?? {}).map(String)).not.toContain(temporaryPassword.value);
     const signIn = await newClient(app()).gql(SIGN_IN, {
       email: account.email,
       password: temporaryPassword.value,
@@ -158,7 +174,7 @@ describe('accounts and account', () => {
     const target = await makeUser({ roleKey: 'VIEWER' });
     const res = await gqlAs<{ account: AccountData }>(admin, ACCOUNT_BY_ID, { id: target.id });
     expect(res.data?.account).toMatchObject({ roleKey: 'VIEWER', totpEnrolled: true });
-    expect(JSON.stringify(res.data)).not.toMatch(/argon2|k1\./);
+    expect(Object.keys(res.data?.account ?? {}).sort()).toEqual(ACCOUNT_KEYS);
     const [event] = await auditEvents({ action: 'users.view', outcome: 'SUCCESS' });
     expect(event).toMatchObject({ category: 'ACCOUNT', targetType: 'USER' });
     expect(String(event?.targetId)).toBe(target.id);

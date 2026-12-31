@@ -7,7 +7,6 @@ const FIELDS = `items { id at category action outcome actorId actorName actorRol
 const ARGS = '($filter: AuditFilter, $page: Int, $pageSize: Int)';
 const PASS = '(filter: $filter, page: $page, pageSize: $pageSize)';
 export const AUDIT = `query ${ARGS} { auditEvents${PASS} { ${FIELDS} } }`;
-export const SECURITY = `query ${ARGS} { securityAuditEvents${PASS} { ${FIELDS} } }`;
 export const ACTIVITY = `query ($page: Int, $pageSize: Int) {
   myAccountActivity(page: $page, pageSize: $pageSize) { ${FIELDS} } }`;
 
@@ -62,7 +61,13 @@ export async function seedWorld(): Promise<World> {
       userAgent: 'Mozilla/5.0',
       meta: { targetLabel: 'Carmela Villanueva' },
     },
-    denied: { ...byAdmin, category: 'ACCOUNT', action: 'users.create', outcome: 'DENIED' },
+    denied: {
+      ...byAdmin,
+      category: 'ACCOUNT',
+      action: 'users.create',
+      outcome: 'DENIED',
+      reason: 'RANK',
+    },
     view: {
       ...byAdmin,
       category: 'ACCOUNT',

@@ -1,0 +1,370 @@
+{
+  "roles": [
+    {
+      "key": "SUPER_ADMIN",
+      "label": "Super Admin",
+      "kind": "ADMIN",
+      "rank": 3,
+      "home": "/admin/accounts",
+      "hasTeam": false,
+      "isAgent": false
+    },
+    {
+      "key": "REGULAR_ADMIN",
+      "label": "Regular Admin",
+      "kind": "ADMIN",
+      "rank": 2,
+      "home": "/admin/accounts",
+      "hasTeam": false,
+      "isAgent": false
+    },
+    {
+      "key": "SUPPORT_ADMIN",
+      "label": "Support Admin",
+      "kind": "ADMIN",
+      "rank": 1,
+      "home": "/admin/accounts",
+      "hasTeam": false,
+      "isAgent": false
+    },
+    {
+      "key": "SALES_MANAGER",
+      "label": "Sales Manager",
+      "kind": "USER",
+      "rank": 0,
+      "home": "/today",
+      "hasTeam": true,
+      "isAgent": false
+    },
+    {
+      "key": "SALES_REP",
+      "label": "Sales Rep",
+      "kind": "USER",
+      "rank": 0,
+      "home": "/today",
+      "hasTeam": true,
+      "isAgent": false
+    },
+    {
+      "key": "MARKETING",
+      "label": "Marketing",
+      "kind": "USER",
+      "rank": 0,
+      "home": "/segments",
+      "hasTeam": false,
+      "isAgent": false
+    },
+    {
+      "key": "SUPPORT_AGENT",
+      "label": "Support Agent",
+      "kind": "USER",
+      "rank": 0,
+      "home": "/today",
+      "hasTeam": false,
+      "isAgent": true
+    },
+    {
+      "key": "VIEWER",
+      "label": "Viewer",
+      "kind": "USER",
+      "rank": 0,
+      "home": "/today",
+      "hasTeam": false,
+      "isAgent": false
+    }
+  ],
+  "permissions": [
+    {
+      "key": "contacts:read",
+      "label": "View contacts",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A",
+        "SALES_MANAGER": "T",
+        "SALES_REP": "O",
+        "MARKETING": "A",
+        "SUPPORT_AGENT": "A",
+        "VIEWER": "A"
+      }
+    },
+    {
+      "key": "contacts:write",
+      "label": "Create and edit contacts",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SALES_MANAGER": "T",
+        "SALES_REP": "O",
+        "SUPPORT_AGENT": "A"
+      }
+    },
+    {
+      "key": "companies:read",
+      "label": "View companies",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A",
+        "SALES_MANAGER": "T",
+        "SALES_REP": "O",
+        "MARKETING": "A",
+        "SUPPORT_AGENT": "A",
+        "VIEWER": "A"
+      }
+    },
+    {
+      "key": "companies:write",
+      "label": "Create and edit companies",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SALES_MANAGER": "T",
+        "SALES_REP": "O"
+      }
+    },
+    {
+      "key": "deals:read",
+      "label": "View deals and the pipeline",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A",
+        "SALES_MANAGER": "T",
+        "SALES_REP": "O",
+        "VIEWER": "A"
+      }
+    },
+    {
+      "key": "deals:write",
+      "label": "Create, edit and move deals",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SALES_MANAGER": "T",
+        "SALES_REP": "O"
+      }
+    },
+    {
+      "key": "deals:reassign",
+      "label": "Reassign deals to another owner",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SALES_MANAGER": "T"
+      }
+    },
+    {
+      "key": "forecast:read",
+      "label": "View the revenue forecast",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A",
+        "SALES_MANAGER": "T",
+        "SALES_REP": "O",
+        "VIEWER": "A"
+      }
+    },
+    {
+      "key": "activities:read",
+      "label": "View activities",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A",
+        "SALES_MANAGER": "T",
+        "SALES_REP": "O",
+        "SUPPORT_AGENT": "A",
+        "VIEWER": "A"
+      }
+    },
+    {
+      "key": "activities:write",
+      "label": "Log activities and complete tasks",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SALES_MANAGER": "T",
+        "SALES_REP": "O",
+        "SUPPORT_AGENT": "A"
+      }
+    },
+    {
+      "key": "tickets:read",
+      "label": "View tickets",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A",
+        "SUPPORT_AGENT": "A",
+        "VIEWER": "A"
+      }
+    },
+    {
+      "key": "tickets:write",
+      "label": "Open, reply to and close tickets",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_AGENT": "A"
+      }
+    },
+    {
+      "key": "tickets:assign",
+      "label": "Assign tickets",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A"
+      }
+    },
+    {
+      "key": "tickets:configure",
+      "label": "Configure ticket routing",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A"
+      }
+    },
+    {
+      "key": "segments:read",
+      "label": "View segments",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A",
+        "MARKETING": "A",
+        "VIEWER": "A"
+      }
+    },
+    {
+      "key": "segments:write",
+      "label": "Create and edit segments",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "MARKETING": "A"
+      }
+    },
+    {
+      "key": "campaigns:read",
+      "label": "View campaigns",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A",
+        "MARKETING": "A",
+        "VIEWER": "A"
+      }
+    },
+    {
+      "key": "campaigns:write",
+      "label": "Create and edit campaigns",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "MARKETING": "A"
+      }
+    },
+    {
+      "key": "campaigns:send",
+      "label": "Send campaigns",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "MARKETING": "A"
+      }
+    },
+    {
+      "key": "outbox:read",
+      "label": "View the outbox",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A",
+        "MARKETING": "A"
+      }
+    },
+    {
+      "key": "analytics:read",
+      "label": "View trends",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A",
+        "SALES_MANAGER": "A",
+        "MARKETING": "A",
+        "SUPPORT_AGENT": "A",
+        "VIEWER": "A"
+      }
+    },
+    {
+      "key": "ai:use",
+      "label": "Use the AI assistant",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SALES_MANAGER": "A",
+        "SALES_REP": "A",
+        "MARKETING": "A",
+        "SUPPORT_AGENT": "A"
+      }
+    },
+    {
+      "key": "users:read",
+      "label": "View accounts",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A"
+      }
+    },
+    {
+      "key": "users:manage",
+      "label": "Create and change accounts",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A"
+      }
+    },
+    {
+      "key": "users:manage-admins",
+      "label": "Act on accounts of equal rank",
+      "scopes": {
+        "SUPER_ADMIN": "A"
+      }
+    },
+    {
+      "key": "users:unlock",
+      "label": "Unlock accounts",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A"
+      }
+    },
+    {
+      "key": "users:reset-totp",
+      "label": "Reset two-step verification",
+      "scopes": {
+        "SUPER_ADMIN": "A",
+        "REGULAR_ADMIN": "A",
+        "SUPPORT_ADMIN": "A"
+      }
+    },
+    {
+      "key": "security:manage",
+      "label": "Change security settings",
+      "scopes": {
+        "SUPER_ADMIN": "A"
+      }
+    },
+    {
+      "key": "audit:read",
+      "label": "View the audit log",
+      "scopes": {
+        "SUPER_ADMIN": "A"
+      }
+    }
+  ]
+}

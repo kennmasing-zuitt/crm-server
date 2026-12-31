@@ -1,39 +1,69 @@
-import { PERMISSION_KEYS } from './permissions.js';
-import { ROLE_KEYS, ROLE_MAP, type RoleKey } from './roleMap.js';
+import type { Scope } from '../../core/ports.js';
+import { contactFieldRules } from './fieldRules.js';
 import type { RolesPort } from './roles.port.js';
+import {
+  type PermissionKey,
+  PERMISSIONS,
+  ROLE_KEYS,
+  ROLES,
+  type RoleKey,
+  type ScopeLetter,
+  scopesOf,
+} from './table.js';
 
-const SUPER_ADMIN_KEY = 'users:manage-super-admins';
+const PEER_KEY = 'users:manage-admins';
+const SCOPE_OF: Record<ScopeLetter, Scope> = { A: 'ALL', T: 'TEAM', O: 'OWN' };
 
 const isRoleKey = (value: unknown): value is RoleKey =>
   typeof value === 'string' && (ROLE_KEYS as readonly string[]).includes(value);
 
 function def(roleKey: string) {
   if (!isRoleKey(roleKey)) throw new Error(`Unknown role key "${roleKey}".`);
-  return ROLE_MAP[roleKey];
+  return ROLES[roleKey];
 }
 
-/** A target that only a holder of users:manage-super-admins may touch. */
-const isProtected = (roleKey: string) => def(roleKey).permissions.includes(SUPER_ADMIN_KEY);
+function scopesFor(roleKey: string): Map<string, Scope> {
+  def(roleKey);
+  const out = new Map<string, Scope>();
+  for (const [key, letter] of scopesOf(roleKey as RoleKey)) out.set(key, SCOPE_OF[letter]);
+  return out;
+}
 
 export const rolesPort: RolesPort = {
+  contactFieldRules,
   isRoleKey,
-  permissionsFor: (roleKey) => [...def(roleKey).permissions],
+  permissionsFor: (roleKey) => [...scopesFor(roleKey).keys()] as PermissionKey[],
+  scopesFor,
+  holds: (roleKey, key) => scopesFor(roleKey).has(key),
+  scopeOf: (caller, key) => caller.scopes.get(key) ?? null,
   labelOf: (roleKey) => def(roleKey).label,
   kindOf: (roleKey) => def(roleKey).kind,
-  canManage: (caller, targetRoleKey) =>
-    caller.permissions.has(isProtected(targetRoleKey) ? SUPER_ADMIN_KEY : 'users:manage'),
-  canAssist: (caller, targetRoleKey) =>
-    !isProtected(targetRoleKey) || caller.permissions.has(SUPER_ADMIN_KEY),
+  rankOf: (roleKey) => def(roleKey).rank,
+  hasTeam: (roleKey) => def(roleKey).hasTeam,
+  teamRoles: () => ROLE_KEYS.filter((key) => ROLES[key].hasTeam),
+  agentRoles: () => ROLE_KEYS.filter((key) => ROLES[key].isAgent),
+  topRole: () => ROLE_KEYS.reduce((top, key) => (ROLES[key].rank > ROLES[top].rank ? key : top)),
+  homeOf: (roleKey) => def(roleKey).home,
+  canManage(caller, targetRoleKey) {
+    const actorRole = caller.principal?.roleKey;
+    if (!actorRole || !isRoleKey(actorRole)) return false;
+    const mine = def(actorRole).rank;
+    const theirs = def(targetRoleKey).rank;
+    if (mine > theirs) return true;
+    return mine === theirs && mine > 0 && caller.permissions.has(PEER_KEY);
+  },
 };
 
 /** The role catalogue for the admin pages. */
 export function roleCatalog() {
   return ROLE_KEYS.map((key) => ({
     key,
-    label: ROLE_MAP[key].label,
-    kind: ROLE_MAP[key].kind,
-    permissions: [...ROLE_MAP[key].permissions],
+    label: ROLES[key].label,
+    kind: ROLES[key].kind,
+    rank: ROLES[key].rank,
+    home: ROLES[key].home,
+    permissions: rolesPort.permissionsFor(key),
   }));
 }
 
-export { PERMISSION_KEYS };
+export { PERMISSIONS };

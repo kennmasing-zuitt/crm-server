@@ -2,8 +2,8 @@ import { AppError, retryAfter } from '../../../../core/errors/AppError.js';
 import { open, seal } from '../../../../shared/crypto/secretBox.js';
 import { matchTotp, newTotpSecret, totpUri } from '../../../../shared/crypto/totp.js';
 import { UserModel } from '../../db/user.model.js';
-import type { TotpEnrolmentSecret } from '../../users.port.js';
-import { LOCK_MS, MAX_FAILED_ATTEMPTS } from './credentials.js';
+import type { LockoutPolicy, TotpEnrolmentSecret } from '../../users.port.js';
+import { lockoutPolicy } from './policy.js';
 
 export const PENDING_TTL_MS = 15 * 60 * 1000;
 const SECRETS =
@@ -25,8 +25,8 @@ async function loadForTotp(userId: string) {
   return user;
 }
 
-/** Counts a wrong code; the fifth in a row locks code entry for 15 minutes. */
-async function fail(userId: string): Promise<never> {
+/** Counts a wrong code; the policy's threshold in a row locks code entry. */
+async function fail(userId: string, policy: LockoutPolicy): Promise<never> {
   const after = await UserModel.findOneAndUpdate(
     { _id: userId },
     { $inc: { 'totp.failedCount': 1 } },
@@ -34,13 +34,16 @@ async function fail(userId: string): Promise<never> {
   )
     .select('totp.failedCount')
     .lean();
-  if ((after?.totp?.failedCount ?? 0) >= MAX_FAILED_ATTEMPTS) {
+  const error = invalid();
+  if ((after?.totp?.failedCount ?? 0) >= policy.threshold) {
+    const until = new Date(Date.now() + policy.lockMs);
     await UserModel.updateOne(
       { _id: userId },
-      { $set: { 'totp.lockedUntil': new Date(Date.now() + LOCK_MS), 'totp.failedCount': 0 } },
+      { $set: { 'totp.lockedUntil': until, 'totp.failedCount': 0 } },
     );
+    error.lockedNow = true;
   }
-  throw invalid();
+  throw error;
 }
 
 export async function beginTotpEnrolment(userId: string): Promise<TotpEnrolmentSecret> {
@@ -64,7 +67,7 @@ export async function confirmTotpEnrolment(userId: string, code: string): Promis
     throw new AppError('INVALID_TOTP_CODE', 'The QR code has expired. Start again.');
   }
   const step = await matchTotp(open(pending, userId), code);
-  if (step === null) return fail(userId);
+  if (step === null) return fail(userId, await lockoutPolicy());
   const updated = await UserModel.updateOne(
     { _id: userId, 'totp.enabledAt': null, 'totp.pendingSecretEnc': pending },
     {
@@ -86,11 +89,18 @@ export async function consumeTotp(userId: string, code: string): Promise<void> {
   if (!sealed || !user.totp?.enabledAt) throw invalid();
   const lastStep = user.totp.lastStep ?? null;
   const step = await matchTotp(open(sealed, userId), code, lastStep);
-  if (step === null) return fail(userId);
+  if (step === null) return fail(userId, await lockoutPolicy());
   // Second replay layer, atomic: of two requests carrying the same code only one moves lastStep.
   const updated = await UserModel.updateOne(
     { _id: userId, $or: [{ 'totp.lastStep': { $lt: step } }, { 'totp.lastStep': null }] },
     { $set: { 'totp.lastStep': step, 'totp.failedCount': 0 }, $unset: { 'totp.lockedUntil': 1 } },
   );
   if (updated.modifiedCount === 0) throw invalid();
+}
+
+export async function requireStepUp(userId: string, code: string | undefined): Promise<void> {
+  if (!code) {
+    throw new AppError('STEP_UP_REQUIRED', 'Enter a code from your authenticator app to continue.');
+  }
+  await consumeTotp(userId, code);
 }

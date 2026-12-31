@@ -44,8 +44,22 @@ export function guard(rule: FieldRule, resolve: Resolver, deps: GuardDeps): Reso
       // 2. Session and stage.
       checkSession(rule.requires, ctx);
       // 3. Permission.
+      // Every refusal is audited (graft 7): category SECURITY, reason PERMISSION, with the field
+      // and the missing key. Best effort: a failed audit write never turns FORBIDDEN into data.
       if (rule.requires.kind === 'permission' && !ctx.permissions.has(rule.requires.key)) {
-        if (rule.audit) await ctx.audit(eventFor(rule.audit, 'DENIED', args)).catch(() => {});
+        const asked = rule.audit ? eventFor(rule.audit, 'DENIED', args).targetId : undefined;
+        const targetId = asked && /^[0-9a-f]{24}$/i.test(asked) ? asked : undefined;
+        await ctx
+          .audit({
+            action: 'security.denied-permission',
+            outcome: 'DENIED',
+            reason: 'PERMISSION',
+            category: 'SECURITY',
+            targetType: targetId ? 'RECORD' : undefined,
+            targetId,
+            meta: { field: name, key: rule.requires.key },
+          })
+          .catch(() => {});
         throw new AppError('FORBIDDEN', 'You do not have access to this.');
       }
       // 4. Resolve, then audit. Fail closed: no audit event, no result.

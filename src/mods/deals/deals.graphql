@@ -1,0 +1,171 @@
+"Probability: LEAD 10, QUALIFIED 25, PROPOSAL 50, NEGOTIATION 75, WON 100, LOST 0 (percent)."
+enum DealStage {
+  LEAD
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+}
+"Required when a deal moves to LOST."
+enum LostReason {
+  PRICE
+  COMPETITOR
+  NO_BUDGET
+  NO_DECISION
+  TIMING
+  OTHER
+}
+"""
+Whose deals: MINE = owner is me; TEAM = owners on my team; ALL = every owner. A scope wider than
+the caller's deals:read (or forecast:read) scope is FORBIDDEN.
+"""
+enum PipelineScope {
+  MINE
+  TEAM
+  ALL
+}
+"""
+Pipedrive's next-activity indicator, against today (Manila): OVERDUE before today, TODAY,
+FUTURE after today, NONE when nothing is scheduled.
+"""
+enum NextActivityState {
+  OVERDUE
+  TODAY
+  NONE
+  FUTURE
+}
+"""
+The earliest scheduled item of an open deal: an open TASK linked to the deal (dueOn) or the
+deal's follow-up date (followUpOn). at is null exactly when state is NONE. Closed deals: NONE.
+"""
+type NextActivity {
+  state: NextActivityState!
+  at: Date
+}
+type Deal {
+  id: ID!
+  title: String!
+  amount: Centavos!
+  stage: DealStage!
+  "Percent, from the stage."
+  probability: Int!
+  "round(amount × probability / 100), integer centavos."
+  weighted: Centavos!
+  companyId: ID!
+  "Null when the caller may not read the company."
+  company: RecordRef
+  contactIds: [ID!]!
+  "The linked contacts the caller may read."
+  contacts: [RecordRef!]!
+  owner: UserRef!
+  expectedCloseOn: Date
+  closedAt: DateTime
+  lostReason: LostReason
+  "0-200 characters."
+  lostNote: String
+  followUpOn: Date
+  "0-200 characters."
+  followUpNote: String
+  "followUpOn is today or earlier (Manila) on an open deal."
+  followUpDue: Boolean!
+  "Open (not WON/LOST) and lastActivityAt older than 7 days."
+  stale: Boolean!
+  nextActivity: NextActivity!
+  lastActivityAt: DateTime!
+  stageChangedAt: DateTime!
+  "Board order inside the stage column (ascending)."
+  position: Float!
+  version: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+"One board column (open stages only: WON and LOST are drop targets, not columns)."
+type PipelineColumn {
+  stage: DealStage!
+  probability: Int!
+  count: Int!
+  "Σ amount of the column's deals."
+  total: Centavos!
+  "Σ weighted (rounded per deal, then summed)."
+  weighted: Centavos!
+  "By position; at most 200."
+  deals: [Deal!]!
+}
+type Pipeline {
+  scope: PipelineScope!
+  "LEAD, QUALIFIED, PROPOSAL, NEGOTIATION in that order."
+  columns: [PipelineColumn!]!
+}
+type DealPage {
+  items: [Deal!]!
+  total: Int!
+  "Null on the last page."
+  nextCursor: String
+}
+input DealFilter {
+  "Open deals with no activity for 7 days."
+  stale: Boolean
+  "Open deals whose follow-up date is today or earlier (Manila)."
+  followUpDue: Boolean
+  companyId: ID
+  contactId: ID
+  ownerId: ID
+  stage: DealStage
+}
+"""
+title 1-120 (trim + NFC); amount 0..10^13 centavos; stage an open stage (default LEAD);
+companyId required and readable by the caller; contactIds ≤10, each readable; ownerId defaults
+to the caller and must be an active sales account inside the caller's deals:write scope
+(OWNER_NOT_ELIGIBLE).
+"""
+input CreateDealInput {
+  title: String!
+  amount: Centavos!
+  stage: DealStage = LEAD
+  companyId: ID!
+  contactIds: [ID!]
+  ownerId: ID
+  expectedCloseOn: Date
+}
+"Same limits as CreateDealInput. Stage changes go through moveDeal, owner changes through reassignDeal."
+input UpdateDealInput {
+  title: String!
+  amount: Centavos!
+  companyId: ID!
+  contactIds: [ID!]
+  expectedCloseOn: Date
+}
+extend type Query {
+  "Board for the scope (default MINE)."
+  pipeline(scope: PipelineScope = MINE): Pipeline! @auth(requires: "deals:read")
+  "NOT_FOUND when missing or outside the caller's scope."
+  deal(id: ID!): Deal! @auth(requires: "deals:read")
+  "first 1-50 (default 20), newest stage change first."
+  deals(filter: DealFilter, cursor: String, first: Int = 20): DealPage!
+    @auth(requires: "deals:read")
+}
+extend type Mutation {
+  createDeal(input: CreateDealInput!): Deal! @auth(requires: "deals:write")
+  "VERSION_CONFLICT when expectedVersion is stale."
+  updateDeal(id: ID!, expectedVersion: Int!, input: UpdateDealInput!): Deal!
+    @auth(requires: "deals:write")
+  """
+  One drag: sets the stage and places the deal before beforeId (null = end of the column).
+  LOST needs lostReason (LOST_REASON_REQUIRED); lostNote 0-200. Moving out of WON/LOST reopens
+  the deal (closedAt and the reason are cleared).
+  """
+  moveDeal(
+    id: ID!
+    stage: DealStage!
+    beforeId: ID
+    expectedVersion: Int!
+    lostReason: LostReason
+    lostNote: String
+  ): Deal! @auth(requires: "deals:write")
+  "on: a Manila calendar date, today or later; note 0-200 characters."
+  setFollowUp(id: ID!, on: Date!, note: String): Deal! @auth(requires: "deals:write")
+  clearFollowUp(id: ID!): Deal! @auth(requires: "deals:write")
+  "ownerId: an active sales account inside the caller's deals:reassign scope (OWNER_NOT_ELIGIBLE)."
+  reassignDeal(id: ID!, ownerId: ID!): Deal! @auth(requires: "deals:reassign")
+}

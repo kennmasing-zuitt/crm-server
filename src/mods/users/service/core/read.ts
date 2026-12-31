@@ -9,3 +9,11 @@ export async function getAuthUser(id: string): Promise<AuthUser | null> {
   const doc = await UserModel.findById(id).select(AUTH_FIELDS).lean();
   return doc ? toAuthUser(doc) : null;
 }
+
+export async function byEmail(email: string): Promise<AuthUser | null> {
+  if (typeof email !== 'string' || email.length > 254) return null;
+  const doc = await UserModel.findOne({ email: email.trim().toLowerCase() })
+    .select(AUTH_FIELDS)
+    .lean();
+  return doc ? toAuthUser(doc) : null;
+}

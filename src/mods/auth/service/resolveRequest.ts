@@ -2,7 +2,9 @@ import { rolesPort } from '../../roles/index.js';
 import { usersPort } from '../../users/index.js';
 import type { RequestIdentity } from '../auth.port.js';
 import { ANONYMOUS, toPrincipal } from './identity.js';
-import { deleteSession, findSessionByToken, IDLE_MS, touchSession } from './sessions.js';
+import { endSession } from './sessionEnd.js';
+import { findSessionByToken, touchSession } from './sessions.js';
+import { getSettings } from './settings.js';
 
 export async function resolveRequest(token: string | undefined): Promise<RequestIdentity> {
   if (!token) return ANONYMOUS;
@@ -10,12 +12,13 @@ export async function resolveRequest(token: string | undefined): Promise<Request
   if (!row) return ANONYMOUS;
 
   const drop = async () => {
-    await deleteSession(row._id);
+    await endSession(row._id);
     return ANONYMOUS;
   };
 
   const now = new Date();
-  const idleOut = row.stage === 'FULL' && row.lastSeenAt.getTime() + IDLE_MS <= now.getTime();
+  const idleMs = (await getSettings()).idleMinutes * 60_000;
+  const idleOut = row.stage === 'FULL' && row.lastSeenAt.getTime() + idleMs <= now.getTime();
   if (row.absoluteExpiresAt <= now || idleOut) return drop();
 
   // Loaded on every request: a disabled account or a bumped epoch ends the session at once.
@@ -29,5 +32,6 @@ export async function resolveRequest(token: string | undefined): Promise<Request
     session,
     principal: toPrincipal(user),
     permissions: new Set(rolesPort.permissionsFor(user.roleKey)),
+    scopes: rolesPort.scopesFor(user.roleKey),
   };
 }

@@ -1,1 +1,52 @@
-{}
+{
+  "s-people": [
+    "src/mods/contacts/**",
+    "!src/mods/contacts/contacts.graphql",
+    "!src/mods/contacts/contacts.port.ts",
+    "!src/mods/contacts/db/*.model.ts",
+    "src/mods/companies/**",
+    "!src/mods/companies/companies.graphql",
+    "!src/mods/companies/companies.port.ts",
+    "!src/mods/companies/db/*.model.ts"
+  ],
+  "s-pipeline": [
+    "src/mods/deals/**",
+    "!src/mods/deals/deals.graphql",
+    "!src/mods/deals/deals.port.ts",
+    "!src/mods/deals/db/*.model.ts"
+  ],
+  "s-activities": [
+    "src/mods/activities/**",
+    "!src/mods/activities/activities.graphql",
+    "!src/mods/activities/activities.port.ts",
+    "!src/mods/activities/db/*.model.ts",
+    "src/mods/mail/**",
+    "!src/mods/mail/mail.graphql",
+    "!src/mods/mail/mail.port.ts",
+    "!src/mods/mail/db/*.model.ts"
+  ],
+  "s-service": [
+    "src/mods/segments/**",
+    "!src/mods/segments/segments.graphql",
+    "!src/mods/segments/segments.port.ts",
+    "!src/mods/segments/db/*.model.ts",
+    "src/mods/campaigns/**",
+    "!src/mods/campaigns/campaigns.graphql",
+    "!src/mods/campaigns/campaigns.port.ts",
+    "!src/mods/campaigns/db/*.model.ts",
+    "src/mods/tickets/**",
+    "!src/mods/tickets/tickets.graphql",
+    "!src/mods/tickets/tickets.port.ts",
+    "!src/mods/tickets/db/*.model.ts"
+  ],
+  "s-insights": [
+    "src/mods/analytics/**",
+    "!src/mods/analytics/analytics.graphql",
+    "!src/mods/analytics/analytics.port.ts",
+    "!src/mods/analytics/db/*.model.ts",
+    "src/mods/ai/**",
+    "!src/mods/ai/ai.graphql",
+    "!src/mods/ai/ai.port.ts",
+    "!src/mods/ai/db/*.model.ts"
+  ]
+}

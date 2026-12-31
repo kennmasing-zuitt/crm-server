@@ -7,6 +7,7 @@ export const ANONYMOUS: RequestIdentity = {
   session: null,
   principal: null,
   permissions: new Set<string>(),
+  scopes: new Map(),
 };
 
 export function toPrincipal(user: AuthUser): Principal {
@@ -15,6 +16,7 @@ export function toPrincipal(user: AuthUser): Principal {
     email: user.email,
     roleKey: user.roleKey,
     name: user.name,
+    team: user.team,
     lastSignInAt: user.lastSignInAt,
   };
 }

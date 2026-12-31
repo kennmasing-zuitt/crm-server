@@ -10,6 +10,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // CRM_FAKE_NOW shifts Date for the CI clock job (src/test/setup/clock.ts); a no-op otherwise.
+    setupFiles: ['src/test/setup/clock.ts'],
     testTimeout: 20000,
     hookTimeout: 30000,
     env: {

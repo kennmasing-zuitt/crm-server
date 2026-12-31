@@ -13,7 +13,7 @@ const config: CodegenConfig = {
         useTypeImports: true,
         enumsAsTypes: true,
         maybeValue: 'T | null | undefined',
-        scalars: { ID: 'string', DateTime: 'Date', Date: 'string' },
+        scalars: { ID: 'string', DateTime: 'Date', Date: 'string', Centavos: 'number' },
       },
     },
   },

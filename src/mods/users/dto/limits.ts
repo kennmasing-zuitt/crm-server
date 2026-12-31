@@ -7,4 +7,5 @@ export const ACCOUNT_LIMITS = {
   suffix: 10,
   reason: 200,
   search: 100,
+  team: USER_LIMITS.team,
 };

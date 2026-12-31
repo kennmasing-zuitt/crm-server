@@ -22,6 +22,7 @@ export function toAuditRecord(ctx: RequestContext, event: AuditInput): AuditReco
     category: event.category ?? defaults.category,
     action: event.action,
     outcome: event.outcome,
+    reason: event.reason,
     actorId: actor?.id,
     actorName: actor?.name,
     actorRoleKey: actor && rolesPort.isRoleKey(actor.roleKey) ? actor.roleKey : undefined,

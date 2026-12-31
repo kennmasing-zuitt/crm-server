@@ -8,6 +8,8 @@ type Account {
   name: PersonName!
   roleKey: RoleKey!
   roleLabel: String!
+  "Sales roles only"
+  team: String
   status: AccountStatus!
   totpEnrolled: Boolean!
   mustChangePassword: Boolean!
@@ -21,41 +23,74 @@ type AccountPage {
   page: Int!
   pageSize: Int!
 }
+"Shown once"
 type TemporaryPassword {
   value: String!
   expiresAt: DateTime!
-} # shown once
+}
 type CreateAccountResult {
   account: Account!
   temporaryPassword: TemporaryPassword!
 }
+"A person as a record shows them (owner, assignee, author): no role or team"
+type UserRef {
+  id: ID!
+  name: String!
+}
+"An account as owner and agent pickers show it"
+type AccountOption {
+  id: ID!
+  name: String!
+  roleKey: RoleKey!
+  team: String
+}
 input AccountFilter {
+  "0-100 characters; every word must match the email or a name part"
   search: String
   roleKey: RoleKey
   status: AccountStatus
 }
 input CreateAccountInput {
+  "At most 254 characters"
   email: String!
   name: PersonNameInput!
   roleKey: RoleKey!
+  "1-40 characters; required for Sales Manager and Sales Rep, refused for every other role"
+  team: String
 }
 input UpdateAccountInput {
   email: String
   name: PersonNameInput
+  "Sales roles only, 1-40 characters"
+  team: String
 }
 extend type Query {
   accounts(filter: AccountFilter, page: Int = 1, pageSize: Int = 20): AccountPage!
     @auth(requires: "users:read")
   account(id: ID!): Account! @auth(requires: "users:read") @audit(action: "users.view")
+  "Active Sales Managers and Sales Reps a deal may be given to, under the caller's deals:reassign scope"
+  assignableOwners: [AccountOption!]! @auth(requires: "deals:reassign")
+  "Active Support Agents, for the round-robin pool"
+  supportAgents: [AccountOption!]! @auth(requires: "tickets:configure")
 }
 extend type Mutation {
-  "A Super Admin account needs users:manage-super-admins (checked in the service)."
-  createAccount(input: CreateAccountInput!): CreateAccountResult!
+  """
+  Rank rule: the caller's rank must be above the new account's role. An admin-kind role needs
+  stepUpCode, a fresh code from the caller's authenticator (STEP_UP_REQUIRED without it).
+  """
+  createAccount(input: CreateAccountInput!, stepUpCode: String): CreateAccountResult!
     @auth(requires: "users:manage")
     @audit(action: "users.create")
+    @limit(bucket: SENSITIVE)
   updateAccount(id: ID!, input: UpdateAccountInput!): Account!
     @auth(requires: "users:manage")
     @audit(action: "users.update")
+  "Rank rule on the old and the new role; stepUpCode when either is admin-kind. Ends every session."
+  changeAccountRole(id: ID!, roleKey: RoleKey!, team: String, stepUpCode: String): Account!
+    @auth(requires: "users:manage")
+    @audit(action: "users.change-role")
+    @limit(bucket: SENSITIVE)
+  "reason: 1-200 characters"
   setAccountStatus(id: ID!, status: AccountStatus!, reason: String!): Account!
     @auth(requires: "users:manage")
     @audit(action: "users.set-status")
@@ -64,7 +99,8 @@ extend type Mutation {
     @audit(action: "users.temp-password")
     @limit(bucket: SENSITIVE)
   unlockAccount(id: ID!): Account! @auth(requires: "users:unlock") @audit(action: "users.unlock")
-  resetAuthenticator(id: ID!, reason: String!): Account!
+  "Removes the authenticator; an admin-kind target needs stepUpCode. reason: 1-200 characters"
+  resetTotp(id: ID!, reason: String!, stepUpCode: String): Account!
     @auth(requires: "users:reset-totp")
     @audit(action: "users.reset-totp")
     @limit(bucket: SENSITIVE)

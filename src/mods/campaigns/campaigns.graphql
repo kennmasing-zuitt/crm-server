@@ -1,0 +1,45 @@
+"DRAFT is editable; QUEUED = written to the outbox (the stub never delivers), final."
+enum CampaignStatus {
+  DRAFT
+  QUEUED
+}
+type Campaign {
+  id: ID!
+  name: String!
+  segmentId: ID!
+  "The segment's current name."
+  segmentName: String!
+  subject: String!
+  bodyText: String!
+  status: CampaignStatus!
+  "Set at send: recipients with an email, at most 5000."
+  recipientCount: Int
+  queuedAt: DateTime
+  version: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+"name 1-80, subject 1-160, bodyText 1-10000 (trim + NFC); segmentId an existing segment."
+input CampaignInput {
+  name: String!
+  segmentId: ID!
+  subject: String!
+  bodyText: String!
+}
+extend type Query {
+  "Newest change first."
+  campaigns: [Campaign!]! @auth(requires: "campaigns:read")
+  campaign(id: ID!): Campaign! @auth(requires: "campaigns:read")
+}
+extend type Mutation {
+  createCampaign(input: CampaignInput!): Campaign! @auth(requires: "campaigns:write")
+  "DRAFT only (CAMPAIGN_STATE). VERSION_CONFLICT when expectedVersion is stale."
+  updateCampaign(id: ID!, expectedVersion: Int!, input: CampaignInput!): Campaign!
+    @auth(requires: "campaigns:write")
+  """
+  Evaluates the segment, snapshots the contacts that have an email and writes one HELD outbox
+  message and one CAMPAIGN_SENT timeline entry per recipient. DRAFT only (CAMPAIGN_STATE);
+  SEGMENT_EMPTY with no recipient; more than 5000 is VALIDATION_ERROR on id.
+  """
+  sendCampaign(id: ID!, expectedVersion: Int!): Campaign! @auth(requires: "campaigns:send")
+}
