@@ -4,6 +4,7 @@ import { activitiesPort } from '../mods/activities/index.js';
 import { companiesPort } from '../mods/companies/index.js';
 import { contactsPort } from '../mods/contacts/index.js';
 import { dealsPort } from '../mods/deals/index.js';
+import { segmentsPort } from '../mods/segments/index.js';
 import { ticketsPort } from '../mods/tickets/index.js';
 
 /**
@@ -18,4 +19,5 @@ export const recordProviders: Partial<Record<RecordType, RecordProvider>> = {
   ACTIVITY: activitiesPort,
   TICKET: ticketsPort,
   // CAMPAIGN: campaigns has no port in plan C; a campaign is never a readable timeline link.
+  SEGMENT: segmentsPort,
 };

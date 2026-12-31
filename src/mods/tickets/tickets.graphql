@@ -46,7 +46,7 @@ type Ticket {
   priority: TicketPriority!
   status: TicketStatus!
   "Null while unassigned (empty pool, or every pool agent disabled)."
-  assignee: AccountOption
+  assignee: UserRef
   firstResponseDueAt: DateTime!
   firstRespondedAt: DateTime
   slaState: SlaState!
@@ -59,9 +59,8 @@ type Ticket {
 }
 type TicketMessage {
   id: ID!
-  authorId: ID!
-  "Snapshot at the time of writing."
-  authorName: String!
+  "name is the snapshot at the time of writing."
+  author: UserRef!
   body: String!
   "true = reply to the customer; false = internal note."
   public: Boolean!

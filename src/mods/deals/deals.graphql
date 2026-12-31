@@ -58,7 +58,7 @@ type Deal {
   contactIds: [ID!]!
   "The linked contacts the caller may read."
   contacts: [RecordRef!]!
-  owner: AccountOption!
+  owner: UserRef!
   expectedCloseOn: Date
   closedAt: DateTime
   lostReason: LostReason

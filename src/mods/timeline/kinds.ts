@@ -48,7 +48,7 @@ export const TIMELINE_KIND_INFO = {
   TICKET_CSAT_RECEIVED: { subject: 'TICKET', activity: false, meta: ['ref', 'score'] },
   // campaigns: one entry per recipient, refs = contact + campaign
   CAMPAIGN_SENT: { subject: 'CAMPAIGN', activity: false, meta: [] },
-  // segments: RecordType has no SEGMENT yet (reports/s0-contract.md, Requests for Staff)
+  // segments (DECISIONS 16: SEGMENT is a RecordType, read through segmentsPort under segments:read)
   SEGMENT_CREATED: { subject: 'SEGMENT', activity: false, meta: [] },
 } as const satisfies Record<
   string,

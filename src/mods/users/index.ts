@@ -7,6 +7,7 @@ export type {
   AuthUser,
   LockoutPolicy,
   TotpEnrolmentSecret,
+  UserRef,
   UserSummary,
   UsersPort,
 } from './users.port.js';

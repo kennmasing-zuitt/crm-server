@@ -27,6 +27,7 @@ enum RecordType {
   ACTIVITY
   TICKET
   CAMPAIGN
+  SEGMENT
 }
 "A pointer to one record with its display title (1-120 characters)"
 type RecordRef {

@@ -14,6 +14,7 @@ export const RECORD_TYPES = [
   'ACTIVITY',
   'TICKET',
   'CAMPAIGN',
+  'SEGMENT',
 ] as const;
 export type RecordType = (typeof RECORD_TYPES)[number];
 

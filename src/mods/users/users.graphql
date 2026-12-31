@@ -32,6 +32,11 @@ type CreateAccountResult {
   account: Account!
   temporaryPassword: TemporaryPassword!
 }
+"A person as a record shows them (owner, assignee, author): no role or team"
+type UserRef {
+  id: ID!
+  name: String!
+}
 "An account as owner and agent pickers show it"
 type AccountOption {
   id: ID!

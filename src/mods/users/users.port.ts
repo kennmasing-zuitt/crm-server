@@ -40,6 +40,13 @@ export interface UserSummary {
   team: string | null;
 }
 
+/** A person as a record shows them (GraphQL UserRef, DECISIONS 16): no email, role or team. */
+export interface UserRef {
+  id: string;
+  /** Display name, e.g. "Maria Santos". */
+  name: string;
+}
+
 /** What other modules may ask of users. Frozen in slice 0; a change is a Staff PR. */
 export interface UsersPort {
   /** One account, or null for an unknown or malformed id. Any status. */
@@ -53,6 +60,16 @@ export interface UsersPort {
   teamOf(userId: string): Promise<string[]>;
   /** ACTIVE accounts of the role, by family then given name. */
   activeByRole(roleKey: RoleKey): Promise<UserSummary[]>;
+  /**
+   * The UserRef for a record's owner, assignee or author field. Any status: a disabled account
+   * still resolves by its current display name. null for an unknown or malformed id.
+   */
+  refOf(id: string): Promise<UserRef | null>;
+  /**
+   * refOf for many ids (one query): first-occurrence input order, duplicates once, unknown and
+   * malformed ids left out, at most 200 distinct ids. [] for [].
+   */
+  refsOf(ids: readonly string[]): Promise<UserRef[]>;
 
   getAuthUser(id: string): Promise<AuthUser | null>;
   /** The account with this email (trimmed, lower-cased), any status; null when none. */

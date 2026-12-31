@@ -10,6 +10,8 @@ export { GROUP_OPS, SEGMENT_FIELDS, SEGMENT_LIMITS, SEGMENT_OPS } from './db/seg
  * replaces it with the real implementation (service/port.ts) behind the same export.
  */
 export const segmentsPort: SegmentsPort = {
+  canRead: async () => false,
+  describe: async () => [],
   evaluate: async () => null,
 };
 
