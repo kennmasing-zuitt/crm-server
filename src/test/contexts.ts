@@ -45,6 +45,8 @@ export function fakeSeedContext(overrides: Partial<SeedContext> = {}) {
     log: (line) => lines.push(line),
     secret: (line) => secrets.push(line),
     timelineAs: () => ({ add: refuse, addMany: refuse }),
+    seedCaller: fakeContext().ctx,
+    describe: async () => [],
     ...overrides,
   };
   return { ctx, secrets, lines };

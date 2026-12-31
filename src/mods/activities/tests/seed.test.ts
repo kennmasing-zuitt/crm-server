@@ -29,7 +29,7 @@ const seededDeals = {
 };
 
 function context() {
-  const entries: { actor: string; entry: TimelineEntryInput }[] = [];
+  const entries: { actor: string | null; entry: TimelineEntryInput }[] = [];
   const { ctx, lines } = fakeSeedContext({
     now,
     timelineAs: (actor) => ({
