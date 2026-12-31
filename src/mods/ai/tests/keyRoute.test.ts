@@ -1,4 +1,3 @@
-import express from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -8,21 +7,19 @@ import type { RoleKey } from '../../roles/index.js';
 import { makeSession, makeUser } from '../../../test/factories/users.js';
 import { useTestApp } from '../../../test/harness.js';
 import { gqlAs, signedInAs } from '../../../test/session.js';
-import { aiKeyRouter } from '../http/route.js';
-import { heldCount, peekKey } from '../service/keyStore.js';
-import { canaryKey, keyApp, postKey } from './helpers.js';
+import { peekKey } from '../service/keyStore.js';
+import { canaryKey, postKey } from './helpers.js';
 
 // Built at runtime so no key-shaped literal sits in the source (secret scanners flag those).
 const FAKE_KEY = ['sk', 'fake', 'abcdefghijklmnopqrstuvwx'].join('-');
 
-// POST /ai/key and /ai/key/clear through the real context builder (sessions, stages and
-// permissions from the auth module and the test database), and the session hooks that forget.
+// POST /ai/key and /ai/key/clear through the app exactly as app.ts mounts them (rate limit, CSRF
+// guard, 4 KB JSON, aiKeyRoutes(graph.context)): sessions, stages and permissions come from the
+// real auth module and the test database, and the session hooks forget the key.
 type Audited = { action: string; outcome: string; reason?: string; meta?: Record<string, unknown> };
 const audited: Audited[] = [];
-const { app } = useTestApp();
-let routes: express.Express;
-const keyRoutes = () =>
-  (routes ??= keyApp({ audit: { insert: async (r) => void audited.push(r) } }));
+const { app } = useTestApp({ audit: { insert: async (r) => void audited.push(r) } });
+const keyRoutes = () => app();
 
 const STATUS = '{ aiStatus { available provider model } }';
 const VALID = () => ({ provider: 'OPENAI', key: canaryKey().key });
@@ -171,19 +168,5 @@ describe('POST /ai/key/clear and the session hooks', () => {
     const res = await gqlAs(me, STATUS);
     expect(res.code).toBe('UNAUTHENTICATED');
     expect(peekKey(me.sessionId)).toBeUndefined();
-  });
-});
-
-describe('the router app.ts mounts today (no request context yet)', () => {
-  it('refuses with 500 INTERNAL_ERROR and stores nothing', async () => {
-    const bare = express();
-    bare.use(express.json());
-    bare.use(aiKeyRouter);
-    const me = await signedInAs(app(), 'SALES_REP');
-    const before = heldCount();
-    const res = await postKey(bare, me.client.cookie, VALID());
-    expect(res.status).toBe(500);
-    expect(res.body.errors[0].extensions.code).toBe('INTERNAL_ERROR');
-    expect(heldCount()).toBe(before);
   });
 });

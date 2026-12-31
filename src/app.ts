@@ -13,7 +13,7 @@ import { bodyErrors, csrfGuard, globalRateLimit, JSON_BODY_LIMIT } from './core/
 import { securityHeaders } from './core/http/headers.js';
 import { mountClient } from './core/http/static.js';
 import { logger } from './core/log/logger.js';
-import { aiKeyRouter } from './mods/ai/index.js';
+import { aiKeyRoutes } from './mods/ai/index.js';
 
 export const MAX_QUERY_DEPTH = 8;
 export const AI_KEY_BODY_LIMIT = '4kb';
@@ -67,7 +67,7 @@ export async function createApp(options: AppOptions = {}) {
     globalRateLimit(graph.limiters),
     csrfGuard,
     express.json({ limit: AI_KEY_BODY_LIMIT }),
-    aiKeyRouter,
+    aiKeyRoutes(graph.context),
   );
   const clientDist = options.clientDist ?? env.CLIENT_DIST;
   if (clientDist) mountClient(app, clientDist);
