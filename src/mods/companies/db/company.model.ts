@@ -1,7 +1,19 @@
 import { type HydratedDocument, type InferSchemaType, model, Schema } from 'mongoose';
 
 import { baseOptions, ObjectId } from '../../../core/db/schema.js';
-import { companyNameNorm } from './nameNorm.js';
+
+/**
+ * The duplicate key of a company name: NFKC, lowercase, punctuation dropped, spaces collapsed.
+ * "Ayala Land, Inc." and "ayala land inc" collide (COMPANY_NAME_TAKEN).
+ */
+export function companyNameNorm(name: string): string {
+  return name
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 /** Fixed list of 12 (PH market). Absent = not recorded. */
 export const INDUSTRIES = [

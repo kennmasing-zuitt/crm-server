@@ -1,6 +1,6 @@
 import { type HydratedDocument, type InferSchemaType, model, Schema } from 'mongoose';
 
-import { baseOptions, DATE_ONLY, ObjectId } from '../../../core/db/schema.js';
+import { baseOptions, DATE_ONLY, ObjectId, valueOptions } from '../../../core/db/schema.js';
 
 export const DEAL_STAGES = ['LEAD', 'QUALIFIED', 'PROPOSAL', 'NEGOTIATION', 'WON', 'LOST'] as const;
 export type DealStage = (typeof DEAL_STAGES)[number];
@@ -26,7 +26,22 @@ export const LOST_REASONS = [
 /** Centavos: integer, 0..10^13 (PHP 100 billion). */
 export const MAX_CENTAVOS = 10_000_000_000_000;
 export const STALE_DAYS = 7;
-export const DEAL_LIMITS = { title: 120, contacts: 10, lostNote: 200, followUpNote: 200 } as const;
+export const DEAL_LIMITS = {
+  title: 120,
+  contacts: 10,
+  lostNote: 200,
+  followUpNote: 200,
+  openTasks: 100,
+} as const;
+
+/** An open TASK linked to the deal (deals cannot import activities: kept by timeline hooks). */
+const openTaskSchema = new Schema(
+  {
+    taskId: { type: ObjectId, required: true },
+    dueOn: { type: String, required: true, match: DATE_ONLY },
+  },
+  valueOptions,
+);
 
 export const dealSchema = new Schema(
   {
@@ -59,6 +74,19 @@ export const dealSchema = new Schema(
     /** Manila calendar date; due when <= today (Manila). */
     followUpOn: { type: String, match: DATE_ONLY },
     followUpNote: { type: String, trim: true, maxlength: DEAL_LIMITS.followUpNote },
+    /**
+     * Open tasks linked to this deal, kept by dealsPort.onTimeline: TASK_CREATED adds
+     * {subject.id, meta.dueOn}, ACTIVITY_UPDATED with meta.dueOn moves it, TASK_COMPLETED removes
+     * it. nextActivity = the earliest of these dueOn dates and followUpOn.
+     */
+    openTasks: {
+      type: [openTaskSchema],
+      default: [],
+      validate: {
+        validator: (list: unknown[]) => list.length <= DEAL_LIMITS.openTasks,
+        message: `At most ${DEAL_LIMITS.openTasks} open tasks are tracked.`,
+      },
+    },
     /** Defaults to the creation instant; moved by timeline hooks on activity kinds. */
     lastActivityAt: { type: Date, required: true, default: () => new Date() },
     stageChangedAt: { type: Date, required: true, default: () => new Date() },
