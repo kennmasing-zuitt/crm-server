@@ -95,6 +95,7 @@ export function fakeDeps(
           email: `c${id.slice(-6)}@example.ph`,
           name: 'Ligaya Ramos',
         })),
+      companyIdOf: async () => null,
     },
     mail: {
       send: async (messages) => {
@@ -104,7 +105,6 @@ export function fakeDeps(
     },
     appOrigin: () => 'https://crm.test',
     agentRoles: () => ['SUPPORT_AGENT'],
-    contactCompany: async () => null,
     now: () => clock.now,
     clock,
     ...overrides,

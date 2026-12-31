@@ -10,18 +10,16 @@ import { usersPort, type UsersPort } from '../../users/index.js';
  */
 export interface TicketDeps {
   users: Pick<UsersPort, 'describe' | 'refsOf' | 'refOf'>;
-  /** CSAT recipients (not caller-scoped): the contact's email and display name. */
-  contacts: Pick<ContactsPort, 'emailsFor'>;
+  /**
+   * Not caller-scoped: CSAT recipients (email and display name) and the contact's company, which
+   * a new ticket links when the input names none.
+   */
+  contacts: Pick<ContactsPort, 'emailsFor' | 'companyIdOf'>;
   mail: MailPort;
   /** Absolute origin of the client, for the /csat/<token> link (env.APP_ORIGIN). */
   appOrigin: () => string;
   /** Roles that may sit in the routing pool and be assigned (Support Agent). */
   agentRoles: () => readonly string[];
-  /**
-   * The contact's company, so a new ticket links it when the input names none. No contacts port
-   * method answers this yet (Requests for Staff 1): until then the ticket keeps input.companyId.
-   */
-  contactCompany: (contactId: string) => Promise<string | null>;
   now: () => Date;
 }
 
@@ -31,6 +29,5 @@ export const ticketDeps: TicketDeps = {
   mail: mailPort,
   appOrigin: () => env.APP_ORIGIN,
   agentRoles: () => rolesPort.agentRoles(),
-  contactCompany: async () => null,
   now: () => new Date(),
 };

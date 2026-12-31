@@ -44,7 +44,9 @@ describe('closeTicket -> CSAT request', () => {
   it('a contact without an email gets no token and no message', async () => {
     const records = fakeRecords();
     const w = writeCaller(['tickets:read', 'tickets:write'], records);
-    const deps = fakeDeps(CLOSED_AT, w.captured, { contacts: { emailsFor: async () => [] } });
+    const deps = fakeDeps(CLOSED_AT, w.captured, {
+      contacts: { emailsFor: async () => [], companyIdOf: async () => null },
+    });
     const t = await openTicket(
       w.ctx,
       {

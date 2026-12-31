@@ -19,6 +19,18 @@ async function hook(entry: ReturnType<typeof makeTimelineEntry>) {
   }
 }
 
+describe('contactsPort.companyIdOf (not caller-scoped)', () => {
+  it('answers the company of any contact, archived included; null when none or unknown', async () => {
+    const company = await makeCompany();
+    const at = await contactOf(unknownId(), { companyId: company.doc._id, archived: true });
+    const alone = await contactOf(unknownId());
+    expect(await contactsPort.companyIdOf(at.id)).toBe(company.id);
+    expect(await contactsPort.companyIdOf(alone.id)).toBeNull();
+    expect(await contactsPort.companyIdOf(unknownId())).toBeNull();
+    expect(await contactsPort.companyIdOf('not-an-id')).toBeNull();
+  });
+});
+
 describe('contactsPort record provider and search', () => {
   it('canRead and describe follow the caller scope; describe keeps input order', async () => {
     const own = makeCaller(['contacts:read'], 'OWN');

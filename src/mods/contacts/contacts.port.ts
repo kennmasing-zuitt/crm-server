@@ -70,6 +70,12 @@ export interface ContactsPort extends RecordProvider {
    */
   emailsFor(ids: readonly string[]): Promise<ContactEmail[]>;
   /**
+   * The contact's companyId, NOT caller-scoped (archived contacts included): null for an unknown
+   * or malformed id or a contact without a company. Callers check their own read access to the
+   * company (tickets: openTicket's default company, the ticket seed).
+   */
+  companyIdOf(id: string): Promise<string | null>;
+  /**
    * Timeline hook: for an entry whose kind is a customer touch (TIMELINE_KIND_INFO.activity),
    * sets lastActivityAt = entry.at on every CONTACT in entry.refs (never moves it backwards).
    * Any other kind, or no CONTACT ref: does nothing.
