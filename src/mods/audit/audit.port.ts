@@ -1,4 +1,9 @@
-import type { AuditCategory, AuditOutcome, AuditTargetType } from '../../core/graphql/context.js';
+import type {
+  AuditCategory,
+  AuditOutcome,
+  AuditTargetType,
+  DenyReason,
+} from '../../core/graphql/context.js';
 import type { RoleKey } from '../roles/index.js';
 
 /** One complete audit event, as stored. Built by the sink in src/compose from ctx + AuditInput. */
@@ -7,6 +12,8 @@ export interface AuditRecordInput {
   category: AuditCategory;
   action: string;
   outcome: AuditOutcome;
+  /** Set exactly when outcome is DENIED. */
+  reason?: DenyReason;
   actorId?: string;
   actorName?: string;
   actorRoleKey?: RoleKey;

@@ -9,6 +9,8 @@ export interface AuthUser {
   roleKey: RoleKey;
   status: 'ACTIVE' | 'DISABLED';
   name: PersonNameData;
+  /** Sales roles only; null otherwise. */
+  team: string | null;
   sessionEpoch: number;
   mustChangePassword: boolean;
   totpEnrolled: boolean;
@@ -21,8 +23,31 @@ export interface TotpEnrolmentSecret {
   otpauthUrl: string;
 }
 
+/** An account as other modules show it (owner pickers, titles, routing pools). */
+export interface UserSummary {
+  id: string;
+  /** Display name, e.g. "Maria Santos". */
+  name: string;
+  email: string;
+  roleKey: RoleKey;
+  status: 'ACTIVE' | 'DISABLED';
+  team: string | null;
+}
+
 /** What other modules may ask of users. Frozen in slice 0; a change is a Staff PR. */
 export interface UsersPort {
+  /** One account, or null for an unknown or malformed id. Any status. */
+  byId(id: string): Promise<UserSummary | null>;
+  /** Accounts for the ids, in input order; unknown ids are left out. At most 200 ids. */
+  describe(ids: readonly string[]): Promise<UserSummary[]>;
+  /**
+   * Ids of every ACTIVE sales account (Sales Manager, Sales Rep) on the user's team, the user
+   * included when active. [] when the user has no team or does not exist.
+   */
+  teamOf(userId: string): Promise<string[]>;
+  /** ACTIVE accounts of the role, by family then given name. */
+  activeByRole(roleKey: RoleKey): Promise<UserSummary[]>;
+
   getAuthUser(id: string): Promise<AuthUser | null>;
 
   /**

@@ -16,6 +16,10 @@ type RoleInfo {
   key: RoleKey!
   label: String!
   kind: RoleKind!
+  "Rank rule: an account acts only on accounts of a lower rank (SA 3, RA 2, SP 1, others 0)"
+  rank: Int!
+  "Client route the role lands on after sign-in"
+  home: String!
   permissions: [String!]!
 }
 extend type Query {

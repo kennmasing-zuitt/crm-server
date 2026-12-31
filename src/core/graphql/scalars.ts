@@ -39,4 +39,27 @@ export const DateScalar = new GraphQLScalarType<string, string>({
   parseLiteral: (ast) => toDateOnly(ast.kind === Kind.STRING ? ast.value : null),
 });
 
-export const scalarResolvers = { DateTime: DateTimeScalar, Date: DateScalar };
+/** Largest amount a Centavos value may hold: 10^13 centavos = PHP 100 billion. */
+export const MAX_CENTAVOS = 10_000_000_000_000;
+
+function toCentavos(value: unknown): number {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) {
+    if (value <= MAX_CENTAVOS) return value;
+  }
+  throw new GraphQLError('Centavos must be a whole number of centavos from 0 to 10^13.');
+}
+
+/** Integer centavos, PHP. Resolvers return and receive `number` (never a float peso amount). */
+export const CentavosScalar = new GraphQLScalarType<number, number>({
+  name: 'Centavos',
+  description: 'Money: integer centavos, PHP only, 0..10^13',
+  serialize: toCentavos,
+  parseValue: toCentavos,
+  parseLiteral: (ast) => toCentavos(ast.kind === Kind.INT ? Number(ast.value) : null),
+});
+
+export const scalarResolvers = {
+  DateTime: DateTimeScalar,
+  Date: DateScalar,
+  Centavos: CentavosScalar,
+};

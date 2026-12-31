@@ -9,7 +9,7 @@ import {
 import type { SessionStage } from './context.js';
 
 export type RootType = 'Query' | 'Mutation';
-export type LimitBucket = 'AUTH' | 'SENSITIVE';
+export type LimitBucket = 'AUTH' | 'SENSITIVE' | 'SEARCH' | 'AI';
 const STAGES: readonly string[] = ['PASSWORD_CHANGE', 'TOTP_ENROLMENT', 'TOTP_CHALLENGE', 'FULL'];
 
 export type Requirement =

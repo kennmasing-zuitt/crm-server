@@ -3,6 +3,7 @@ import type { AuditCategory, AuditInput, AuditOutcome, AuditTargetType } from '.
 const BY_MODULE: Record<string, { category: AuditCategory; targetType?: AuditTargetType }> = {
   auth: { category: 'AUTH' },
   users: { category: 'ACCOUNT', targetType: 'USER' },
+  security: { category: 'SECURITY' },
 };
 
 export const MAX_TARGET_IDS = 50;

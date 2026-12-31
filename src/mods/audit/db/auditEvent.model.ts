@@ -3,9 +3,11 @@ import { type HydratedDocument, type InferSchemaType, model, Schema } from 'mong
 import { ObjectId } from '../../../core/db/schema.js';
 import { ROLE_KEYS } from '../../roles/index.js';
 
-export const AUDIT_CATEGORIES = ['AUTH', 'ACCOUNT'] as const;
+export const AUDIT_CATEGORIES = ['AUTH', 'ACCOUNT', 'SECURITY'] as const;
+/** Why a DENIED event was refused (graft 7). */
+export const DENY_REASONS = ['PERMISSION', 'SCOPE', 'RANK'] as const;
 export const AUDIT_OUTCOMES = ['SUCCESS', 'DENIED', 'FAILURE'] as const;
-export const AUDIT_TARGET_TYPES = ['USER'] as const;
+export const AUDIT_TARGET_TYPES = ['USER', 'SETTINGS', 'RECORD'] as const;
 export const MAX_TARGET_IDS = 50;
 export const MAX_META_BYTES = 2048;
 
@@ -16,6 +18,14 @@ export const auditEventSchema = new Schema(
     /** '<module>.<verb>', e.g. 'users.view'. */
     action: { type: String, required: true, maxlength: 60 },
     outcome: { type: String, enum: AUDIT_OUTCOMES, required: true },
+    /** Set exactly when outcome is DENIED. */
+    reason: {
+      type: String,
+      enum: DENY_REASONS,
+      required: function (this: { outcome?: string }) {
+        return this.outcome === 'DENIED';
+      },
+    },
     /** The person who acted. Absent for a failed sign-in of an unknown email. */
     actorId: ObjectId,
     /** Snapshots: they stay true after a rename. */
