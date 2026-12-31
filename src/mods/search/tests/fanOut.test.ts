@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SearchHit } from '../../../core/ports.js';
+import { RECORD_TYPES, type SearchHit } from '../../../core/ports.js';
 import type { SearchProvider } from '../../../core/providers.js';
 import { fakeContext } from '../../../test/contexts.js';
 import { SearchArgs } from '../dto/search.zod.js';
@@ -72,5 +72,6 @@ describe('search(q) fan-out', () => {
     expect(SearchArgs.safeParse({ q: 'ana', first: 9 }).success).toBe(false);
     expect(SearchArgs.safeParse({ q: 'ana', first: 0 }).success).toBe(false);
     expect(SearchArgs.safeParse({ q: 'ana', types: ['SPACESHIP'] }).success).toBe(false);
+    expect(SearchArgs.parse({ q: 'ana', types: [...RECORD_TYPES] }).types).toEqual(RECORD_TYPES);
   });
 });
