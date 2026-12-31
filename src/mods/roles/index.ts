@@ -4,6 +4,8 @@ import { seed } from './seed.js';
 
 export type { Caller, PermissionKey, RoleKey, RoleKind, RolesPort } from './roles.port.js';
 export { rolesPort } from './service.js';
+export { contactFieldRules, maskContactFields, type ContactPrivateFields } from './fieldRules.js';
+export type { ContactFieldRules } from './table.js';
 export {
   PERMISSION_KEYS,
   PERMISSIONS,

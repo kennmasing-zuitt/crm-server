@@ -1,4 +1,5 @@
 import type { Scope } from '../../core/ports.js';
+import { contactFieldRules } from './fieldRules.js';
 import type { RolesPort } from './roles.port.js';
 import {
   type PermissionKey,
@@ -29,6 +30,7 @@ function scopesFor(roleKey: string): Map<string, Scope> {
 }
 
 export const rolesPort: RolesPort = {
+  contactFieldRules,
   isRoleKey,
   permissionsFor: (roleKey) => [...scopesFor(roleKey).keys()] as PermissionKey[],
   scopesFor,

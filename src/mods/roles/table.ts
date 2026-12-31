@@ -22,6 +22,13 @@ export const ROLE_KEYS = [
 ] as const;
 export type RoleKey = (typeof ROLE_KEYS)[number];
 export type RoleKind = 'ADMIN' | 'USER';
+/** DECISIONS 13: contact-only field policy; never repeat role names in consumers. */
+export const CONTACT_MASKED_ROLES: readonly RoleKey[] = ['SUPPORT_ADMIN', 'VIEWER'];
+export interface ContactFieldRules {
+  email: 'READ' | 'MASK';
+  phone: 'READ' | 'MASK';
+  birthDate: 'READ' | 'HIDE';
+}
 export type ScopeLetter = 'A' | 'T' | 'O';
 
 export interface RoleDef {

@@ -1,5 +1,5 @@
 import type { Scope } from '../../core/ports.js';
-import type { PermissionKey, RoleKey, RoleKind } from './table.js';
+import type { ContactFieldRules, PermissionKey, RoleKey, RoleKind } from './table.js';
 
 export type { PermissionKey, RoleKey, RoleKind };
 
@@ -11,6 +11,8 @@ export interface Caller {
 
 /** What other modules may ask about roles. Role logic lives only in this module (eslint). */
 export interface RolesPort {
+  /** Contact PII presentation; never a substitute for permission and record-scope checks. */
+  contactFieldRules(caller: Caller): ContactFieldRules;
   isRoleKey(value: unknown): value is RoleKey;
   /** Keys the role holds. Throws for an unknown role key (never a default). */
   permissionsFor(roleKey: string): PermissionKey[];
