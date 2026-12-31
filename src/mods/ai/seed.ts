@@ -1,2 +1,2 @@
-/** Slice 0: no-op. The visitor key lives in memory only; nothing to seed, ever. */
+/** Nothing to seed, ever: the visitor's key lives in memory for one session only. */
 export async function seed(): Promise<void> {}

@@ -1,2 +1,2 @@
-/** Slice 0: no-op. Forecast and trends are computed from deals, activities and tickets; nothing to seed. */
+/** Nothing to seed: forecast and trends are computed at read from deals, activities and tickets. */
 export async function seed(): Promise<void> {}

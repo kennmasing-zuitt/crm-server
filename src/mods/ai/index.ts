@@ -1,25 +1,19 @@
-import { type AppModule, stubs } from '../../core/module.js';
+import type { AppModule } from '../../core/module.js';
 import type { AiPort } from './ai.port.js';
+import { aiResolvers } from './resolvers/index.js';
 import { seed } from './seed.js';
+import { forget } from './service/keyStore.js';
 
 export type { AiPort } from './ai.port.js';
-export { aiKeyRouter } from './http/route.js';
+export { aiKeyRouter, aiKeyRoutes, type ContextBuilder } from './http/route.js';
+export { AI_PROVIDERS, PROVIDERS } from './service/providers.js';
 
-/**
- * Slice 0 stub: answers the "none" case documented on every AiPort method. Wave 4
- * replaces it with the real implementation (service/port.ts) behind the same export.
- */
-export const aiPort: AiPort = {
-  forget: () => {},
-};
+/** The key store's forget, called by auth through src/compose/sessionHooks.ts. */
+export const aiPort: AiPort = { forget };
 
-// Every root field answers NOT_IMPLEMENTED until wave 4 fills it in (boot needs a resolver each).
 export const aiModule: AppModule = {
   name: 'ai',
   permissions: ['ai:use'],
-  resolvers: {
-    Query: stubs(['aiStatus']),
-    Mutation: stubs(['draftReply', 'summarizeRecord']),
-  },
+  resolvers: aiResolvers(),
   seed,
 };
