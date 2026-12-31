@@ -75,7 +75,8 @@ modules and frozen contracts remain Staff-owned. `main`, `s0/*`, `staff/*` are u
   requires masking for Support Admin and Viewer; contacts implementation and shared rule API
   remain outstanding, not permission-equivalent substitutes.
 - Ticket reference allocation (`src/shared/refs`, counter model and buildRef for TCK) is absent.
-  Format, allocator interface and transaction behavior need an agreed contract before implementation.
+  Plan C and the ticket model already specify TCK-YY-NNNNNNN-C (Luhn check digit in the model
+  comment); the missing allocator API, atomic allocation and transaction integration need closure.
 - Record owners use AccountOption, exposing roleKey/team as well as id/name. This is the current
   contract, not an approval of a narrower UserRef. Staff retains that visibility decision.
 
