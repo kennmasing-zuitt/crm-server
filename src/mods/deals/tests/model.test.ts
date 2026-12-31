@@ -17,6 +17,7 @@ describe('deals model', () => {
         'companyId',
         'contactIds',
         'searchTokens',
+        'stage,closedAt,_id',
       ]),
     );
   });

@@ -105,6 +105,8 @@ dealSchema.index({ expectedCloseOn: 1, stage: 1 });
 dealSchema.index({ companyId: 1 });
 dealSchema.index({ contactIds: 1 });
 dealSchema.index({ searchTokens: 1 });
+// pipeline.closed: WON/LOST closed this quarter, most recent first.
+dealSchema.index({ stage: 1, closedAt: -1, _id: -1 });
 
 // Save path: a LOST deal carries a reason; any other stage carries none. Update operators are
 // checked by the service (moveDeal), which also clears the reason on reopen.

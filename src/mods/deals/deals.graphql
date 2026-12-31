@@ -96,6 +96,11 @@ type Pipeline {
   scope: PipelineScope!
   "LEAD, QUALIFIED, PROPOSAL, NEGOTIATION in that order."
   columns: [PipelineColumn!]!
+  """
+  WON then LOST: deals closed (closedAt) in the current Manila calendar quarter, same scope as the
+  open columns. weighted = total for WON, 0 for LOST. deals: most recently closed first, at most 200.
+  """
+  closed: [PipelineColumn!]!
 }
 type DealPage {
   items: [Deal!]!
