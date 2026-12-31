@@ -35,10 +35,11 @@ function fail(res: Response, error: unknown) {
 }
 
 /**
- * Public REST face of the CSAT survey (no session): GET /csat/:token answers {ticketRef, subject,
- * expiresAt}; POST /csat/:token {score, comment} answers {ok: true}. Same service and codes as the
+ * Public REST face of the CSAT survey (no session): GET /csat/:token with Accept: application/json
+ * answers {ticketRef, subject, expiresAt}; POST /csat/:token {score, comment} answers {ok: true}. Same service and codes as the
  * csatRequest / submitCsat fields. Rate limited per IP; the token is never logged or echoed, and
- * errors never reach the app's error handler (it logs the path). Mounted by app.ts (Staff).
+ * errors never reach the app's error handler (it logs the path). app.ts mounts it behind the global
+ * rate limit, and POST behind the CSRF guard.
  */
 export function createCsatRouter(deps: TicketDeps = ticketDeps, rate = CSAT_RATE) {
   const limiter = new RateLimiterMemory({ keyPrefix: 'csat', ...rate });
@@ -56,7 +57,11 @@ export function createCsatRouter(deps: TicketDeps = ticketDeps, rate = CSAT_RATE
       });
     }
   };
-  router.get('/csat/:token', limited, async (req, res) => {
+  // GET answers JSON only to a request that asks for it: a browser opening the survey link
+  // (Accept: text/html) falls through to the client's /csat/:token page.
+  const jsonOnly = (req: Request, _res: Response, next: (route?: 'route') => void) =>
+    req.accepts(['html', 'json']) === 'json' ? next() : next('route');
+  router.get('/csat/:token', jsonOnly, limited, async (req, res) => {
     try {
       res.setHeader('Cache-Control', 'no-store');
       const found = await csatRequest(String(req.params.token), deps);

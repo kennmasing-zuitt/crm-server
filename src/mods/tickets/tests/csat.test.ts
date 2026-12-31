@@ -11,26 +11,13 @@ import { csatRequest, submitCsat } from '../service/csat.js';
 import { csatHash } from '../service/csatOffer.js';
 import { openTicket } from '../service/open.js';
 import { closeTicket } from '../service/status.js';
-import { fakeDeps, fakeRecords, tokenIn, writeCaller } from './helpers.js';
+import { closedTicketWithToken, fakeDeps, fakeRecords, writeCaller } from './helpers.js';
 
 useTestDb();
 
 const CLOSED_AT = manilaInstant('2026-12-10', '15:00');
 
-async function closedWithToken() {
-  const records = fakeRecords();
-  const w = writeCaller(['tickets:read', 'tickets:write'], records);
-  const deps = fakeDeps(CLOSED_AT, w.captured);
-  const contactId = records.add('Ligaya Ramos');
-  const t = await openTicket(
-    w.ctx,
-    { subject: 'Refund status', description: 'Where is my refund?', contactId, priority: 'NORMAL' },
-    deps,
-  );
-  await closeTicket(w.ctx, { id: t.id, expectedVersion: t.version }, deps);
-  const message = w.captured.mail.at(-1)!;
-  return { ...w, deps, ticket: t, contactId, message, token: tokenIn(message.bodyText) };
-}
+const closedWithToken = () => closedTicketWithToken(CLOSED_AT);
 
 describe('closeTicket -> CSAT request', () => {
   it('writes one HELD-bound outbox message with /csat/<token>; only the SHA-256 is stored, 14 days', async () => {
@@ -150,7 +137,7 @@ describe('REST /csat/:token (no session)', () => {
   it('GET shows, POST answers once, then 409; bad input is 400; unknown 404', async () => {
     const s = await closedWithToken();
     const app = appWith(s.deps);
-    const shown = await request(app).get(`/csat/${s.token}`);
+    const shown = await request(app).get(`/csat/${s.token}`).accept('json');
     expect(shown.status).toBe(200);
     expect(shown.body).toMatchObject({ ticketRef: s.ticket.ref, subject: 'Refund status' });
     expect(
@@ -165,7 +152,13 @@ describe('REST /csat/:token (no session)', () => {
       409,
       'CSAT_ALREADY_SUBMITTED',
     ]);
-    expect((await request(app).get(`/csat/${'B'.repeat(43)}`)).status).toBe(404);
+    expect(
+      (
+        await request(app)
+          .get(`/csat/${'B'.repeat(43)}`)
+          .accept('json')
+      ).status,
+    ).toBe(404);
     const broken = await request(app)
       .post(`/csat/${s.token}`)
       .set('Content-Type', 'application/json')
@@ -176,9 +169,9 @@ describe('REST /csat/:token (no session)', () => {
   it('is rate limited per IP (429 with Retry-After)', async () => {
     const s = await closedWithToken();
     const app = appWith(s.deps, 2);
-    await request(app).get(`/csat/${s.token}`);
-    await request(app).get(`/csat/${s.token}`);
-    const third = await request(app).get(`/csat/${s.token}`);
+    await request(app).get(`/csat/${s.token}`).accept('json');
+    await request(app).get(`/csat/${s.token}`).accept('json');
+    const third = await request(app).get(`/csat/${s.token}`).accept('json');
     expect(third.status).toBe(429);
     expect(third.headers['retry-after']).toBeDefined();
   });

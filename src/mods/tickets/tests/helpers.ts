@@ -6,7 +6,8 @@ import type { OutboundMessage } from '../../mail/index.js';
 import type { Scope } from '../../../core/module.js';
 import { makeCaller } from '../../../test/factories/callers.js';
 import type { TicketDeps } from '../service/deps.js';
-import type { WriteCaller } from '../service/open.js';
+import { openTicket, type WriteCaller } from '../service/open.js';
+import { closeTicket } from '../service/status.js';
 
 /** A fake contact/company directory: ids it knows are readable, titled by name. */
 export function fakeRecords() {
@@ -113,3 +114,19 @@ export function fakeDeps(
 
 /** The token inside a captured CSAT message body (…/csat/<token>). */
 export const tokenIn = (body: string) => /\/csat\/([A-Za-z0-9_-]{43})/.exec(body)?.[1] ?? '';
+
+/** An open-then-closed ticket (fake deps at `closedAt`) and the CSAT token its outbox message holds. */
+export async function closedTicketWithToken(closedAt: Date) {
+  const records = fakeRecords();
+  const w = writeCaller(['tickets:read', 'tickets:write'], records);
+  const deps = fakeDeps(closedAt, w.captured);
+  const contactId = records.add('Ligaya Ramos');
+  const t = await openTicket(
+    w.ctx,
+    { subject: 'Refund status', description: 'Where is my refund?', contactId, priority: 'NORMAL' },
+    deps,
+  );
+  await closeTicket(w.ctx, { id: t.id, expectedVersion: t.version }, deps);
+  const message = w.captured.mail.at(-1)!;
+  return { ...w, deps, ticket: t, contactId, message, token: tokenIn(message.bodyText) };
+}
