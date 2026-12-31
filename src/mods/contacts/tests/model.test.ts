@@ -16,6 +16,8 @@ describe('contacts model', () => {
         { key: 'ownerId,archived,name.family', unique: false, partial: false },
         { key: 'companyId', unique: false, partial: false },
         { key: 'lifecycle,province', unique: false, partial: false },
+        { key: 'archived,lastActivityAt,_id', unique: false, partial: false },
+        { key: 'archived,createdAt,_id', unique: false, partial: false },
       ]),
     );
   });

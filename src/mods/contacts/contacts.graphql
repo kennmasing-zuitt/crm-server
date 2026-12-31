@@ -56,6 +56,12 @@ type ContactPage {
   "Null on the last page."
   nextCursor: String
 }
+"List order: family then given name A-Z; most recently active first (no activity last); newest first."
+enum ContactSort {
+  NAME_ASC
+  LAST_ACTIVITY_DESC
+  CREATED_DESC
+}
 input ContactFilter {
   "2-60 characters; name, email or phone prefix."
   q: String
@@ -90,9 +96,13 @@ input ContactInput {
   tags: [String!]
 }
 extend type Query {
-  "first 1-50 (default 20), ordered by family then given name."
-  contacts(filter: ContactFilter, cursor: String, first: Int = 20): ContactPage!
-    @auth(requires: "contacts:read")
+  "first 1-50 (default 20). sort default NAME_ASC (family then given name); every order ends on id. A cursor is valid only with the sort it came from."
+  contacts(
+    filter: ContactFilter
+    sort: ContactSort = NAME_ASC
+    cursor: String
+    first: Int = 20
+  ): ContactPage! @auth(requires: "contacts:read")
   "NOT_FOUND when missing or outside the caller's scope."
   contact(id: ID!): Contact! @auth(requires: "contacts:read")
 }

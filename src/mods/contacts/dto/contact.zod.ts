@@ -12,6 +12,7 @@ import {
   text,
 } from '../../../shared/validation/fields.js';
 import { issue } from '../../../shared/validation/parse.js';
+import { LIST_SORTS } from '../../companies/index.js';
 import { CONTACT_LIMITS, CONTACT_SOURCES, E164, GENDERS, LIFECYCLES } from '../db/contact.model.js';
 
 const nullToUndefined = (v: unknown) => (v === null ? undefined : v);
@@ -90,6 +91,7 @@ const ContactFilterSchema = z.preprocess(
 );
 export const ContactsArgs = z.object({
   filter: ContactFilterSchema,
+  sort: z.preprocess((v) => v ?? 'NAME_ASC', z.enum(LIST_SORTS)),
   cursor: z.preprocess(nullToUndefined, z.string().min(1).max(600).optional()),
   first: z.preprocess((v) => v ?? 20, z.number().int().min(1).max(50)),
 });
