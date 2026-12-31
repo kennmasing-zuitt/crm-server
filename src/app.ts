@@ -13,8 +13,10 @@ import { bodyErrors, csrfGuard, globalRateLimit, JSON_BODY_LIMIT } from './core/
 import { securityHeaders } from './core/http/headers.js';
 import { mountClient } from './core/http/static.js';
 import { logger } from './core/log/logger.js';
+import { aiKeyRouter } from './mods/ai/index.js';
 
 export const MAX_QUERY_DEPTH = 8;
+export const AI_KEY_BODY_LIMIT = '4kb';
 
 /** Apollo's own log lines go through the redacting logger too (never raw requests). */
 const apolloLogger = {
@@ -57,6 +59,15 @@ export async function createApp(options: AppOptions = {}) {
     csrfGuard,
     express.json({ limit: JSON_BODY_LIMIT }),
     expressMiddleware(apollo, { context: graph.context }),
+  );
+  // Graft 1: the AI key arrives only here, never as a GraphQL variable. Same CSRF guard; a small
+  // body limit (a key and a model name). The router checks the session (ai:use, FULL).
+  app.post(
+    ['/ai/key', '/ai/key/clear'],
+    globalRateLimit(graph.limiters),
+    csrfGuard,
+    express.json({ limit: AI_KEY_BODY_LIMIT }),
+    aiKeyRouter,
   );
   const clientDist = options.clientDist ?? env.CLIENT_DIST;
   if (clientDist) mountClient(app, clientDist);
