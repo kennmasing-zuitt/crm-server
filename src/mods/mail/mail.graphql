@@ -1,0 +1,38 @@
+enum OutboxSourceKind {
+  CAMPAIGN
+  CSAT
+}
+"The stub mail adapter never sends: every message stays HELD."
+enum OutboxStatus {
+  HELD
+}
+"What produced the message: a campaign (id = campaign id) or a CSAT request (id = ticket id)."
+type OutboxSource {
+  kind: OutboxSourceKind!
+  id: ID!
+}
+type OutboxMessage {
+  id: ID!
+  to: String!
+  "Null when the recipient is not a contact the caller may read."
+  toContact: RecordRef
+  subject: String!
+  bodyText: String!
+  source: OutboxSource!
+  status: OutboxStatus!
+  createdAt: DateTime!
+}
+type OutboxPage {
+  items: [OutboxMessage!]!
+  "Null on the last page."
+  nextCursor: String
+}
+input OutboxSourceInput {
+  kind: OutboxSourceKind!
+  id: ID!
+}
+extend type Query {
+  "Newest first; first 1-50 (default 20). source narrows to one campaign or ticket."
+  outbox(source: OutboxSourceInput, cursor: String, first: Int = 20): OutboxPage!
+    @auth(requires: "outbox:read")
+}

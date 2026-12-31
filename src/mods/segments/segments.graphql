@@ -1,0 +1,109 @@
+"A whitelisted contact field (COMPANY_* read the contact's company)."
+enum SegmentField {
+  LIFECYCLE
+  SOURCE
+  CITY
+  PROVINCE
+  TAG
+  JOB_TITLE
+  GENDER
+  BIRTH_MONTH
+  COMPANY_INDUSTRY
+  COMPANY_SIZE
+  CREATED_AT
+  LAST_ACTIVITY_AT
+}
+"""
+EQ/NEQ/CONTAINS/BEFORE/AFTER take value; IN takes values (1-50); WITHIN_DAYS takes days
+(1-3660); IS_EMPTY takes none. BEFORE/AFTER/WITHIN_DAYS apply to CREATED_AT and
+LAST_ACTIVITY_AT only (value a Manila date YYYY-MM-DD); CONTAINS to CITY, PROVINCE, JOB_TITLE
+(case-insensitive, escaped). Enum fields take their enum literal; BIRTH_MONTH takes 1-12.
+Any other pairing is SEGMENT_RULE_INVALID.
+"""
+enum SegmentOp {
+  EQ
+  NEQ
+  IN
+  CONTAINS
+  BEFORE
+  AFTER
+  WITHIN_DAYS
+  IS_EMPTY
+}
+enum GroupOp {
+  AND
+  OR
+}
+type SegmentCondition {
+  field: SegmentField!
+  op: SegmentOp!
+  value: String
+  values: [String!]
+  days: Int
+}
+type SegmentGroup {
+  op: GroupOp!
+  conditions: [SegmentCondition!]!
+}
+"Depth 2: the rule combines its conditions and groups with op; a group holds conditions only."
+type SegmentRule {
+  op: GroupOp!
+  conditions: [SegmentCondition!]!
+  groups: [SegmentGroup!]!
+}
+type Segment {
+  id: ID!
+  name: String!
+  rule: SegmentRule!
+  owner: AccountOption!
+  "Contact count at the last evaluation."
+  lastCount: Int
+  lastEvaluatedAt: DateTime
+  version: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+type SegmentPreview {
+  "Non-archived contacts matching the rule."
+  count: Int!
+  "At most 10 matching contacts, by family name."
+  sample: [RecordRef!]!
+}
+"value 1-120 characters; values 1-50 items of 1-120."
+input SegmentConditionInput {
+  field: SegmentField!
+  op: SegmentOp!
+  value: String
+  values: [String!]
+  days: Int
+}
+"conditions 1-20."
+input SegmentGroupInput {
+  op: GroupOp!
+  conditions: [SegmentConditionInput!]!
+}
+"conditions 0-20, groups 0-5; at least one condition in total (SEGMENT_RULE_INVALID)."
+input SegmentRuleInput {
+  op: GroupOp!
+  conditions: [SegmentConditionInput!]!
+  groups: [SegmentGroupInput!]
+}
+"name 1-80 (trim + NFC), unique ignoring case (VALIDATION_ERROR on input.name)."
+input SegmentInput {
+  name: String!
+  rule: SegmentRuleInput!
+}
+extend type Query {
+  "By name."
+  segments: [Segment!]! @auth(requires: "segments:read")
+  segment(id: ID!): Segment! @auth(requires: "segments:read")
+  previewSegment(rule: SegmentRuleInput!): SegmentPreview! @auth(requires: "segments:read")
+}
+extend type Mutation {
+  createSegment(input: SegmentInput!): Segment! @auth(requires: "segments:write")
+  "VERSION_CONFLICT when expectedVersion is stale."
+  updateSegment(id: ID!, expectedVersion: Int!, input: SegmentInput!): Segment!
+    @auth(requires: "segments:write")
+  "SEGMENT_IN_USE while any campaign references it. Returns true."
+  deleteSegment(id: ID!, expectedVersion: Int!): Boolean! @auth(requires: "segments:write")
+}

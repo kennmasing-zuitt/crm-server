@@ -2,11 +2,24 @@
 // Allowed imports between modules (architecture plan section 1). A module may import another
 // module only when it is listed here, and then only its index.ts or <area>.port.ts. The graph is
 // acyclic; a new edge is a reviewed one-line change to this table.
+// Complete in slice 0 (plan C section 1 "Boundaries"); Staff-owned after the freeze.
 const ALLOWED = {
   roles: [],
-  audit: ['roles'],
   users: ['roles'],
+  audit: ['roles'],
   auth: ['roles', 'users'],
+  timeline: ['roles'],
+  search: ['roles'],
+  contacts: ['roles', 'users', 'companies'],
+  companies: ['roles', 'users'],
+  deals: ['roles', 'users', 'contacts', 'companies'],
+  activities: ['roles', 'users', 'deals', 'tickets'],
+  mail: ['roles'],
+  segments: ['roles', 'contacts'],
+  campaigns: ['roles', 'segments', 'contacts', 'mail'],
+  tickets: ['roles', 'users', 'contacts', 'companies', 'mail'],
+  analytics: ['roles', 'deals', 'tickets', 'activities'],
+  ai: ['roles', 'activities', 'tickets'],
 };
 const PUBLIC_ENTRY = '^src/mods/[^/]+/(index|[a-z0-9-]+\\.port)\\.ts$';
 

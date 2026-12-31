@@ -1,0 +1,79 @@
+enum ForecastPeriod {
+  MONTH
+  QUARTER
+}
+enum TrendPeriod {
+  WEEK
+  MONTH
+  QUARTER
+}
+enum TrendMetric {
+  "Σ amount of deals won in the period (centavos)."
+  WON_REVENUE
+  DEALS_CREATED
+  DEALS_WON
+  ACTIVITIES_LOGGED
+  TICKETS_OPENED
+  "Percent 0-100 of tickets whose first response was due in the period and met."
+  SLA_MET_RATE
+  "Mean CSAT score 1-5 received in the period."
+  CSAT_AVG
+}
+type ForecastStage {
+  stage: DealStage!
+  probability: Int!
+  count: Int!
+  total: Centavos!
+  weighted: Centavos!
+}
+type ForecastMonth {
+  "YYYY-MM (Manila)"
+  month: String!
+  weighted: Centavos!
+  won: Centavos!
+  openTotal: Centavos!
+}
+"""
+Over the deals in scope: weighted = Σ round(amount × p(stage)/100) of open deals with
+expectedCloseOn in [start, end]; won = Σ amount of WON deals with closedAt in the period
+(Manila); openTotal = Σ amount of those open deals. Integer centavos, rounded per deal.
+"""
+type Forecast {
+  period: ForecastPeriod!
+  scope: PipelineScope!
+  "First day of the period (Manila)."
+  start: Date!
+  "Last day of the period (Manila), inclusive."
+  end: Date!
+  weighted: Centavos!
+  won: Centavos!
+  openTotal: Centavos!
+  "Open stages LEAD..NEGOTIATION."
+  byStage: [ForecastStage!]!
+  "One row per calendar month of the period."
+  byMonth: [ForecastMonth!]!
+}
+type TrendRow {
+  metric: TrendMetric!
+  "Null when the metric has no data in the period (SLA_MET_RATE, CSAT_AVG)."
+  current: Float
+  previous: Float
+  "(current - previous) / previous × 100, one decimal; null when previous is 0 or null."
+  deltaPct: Float
+}
+"The current period against the equal-length period before it (Manila boundaries)."
+type Trends {
+  period: TrendPeriod!
+  start: Date!
+  end: Date!
+  previousStart: Date!
+  previousEnd: Date!
+  metrics: [TrendRow!]!
+}
+extend type Query {
+  "The period that contains on (default today, Manila). Scope default MINE."
+  forecast(period: ForecastPeriod!, scope: PipelineScope = MINE, on: Date): Forecast!
+    @auth(requires: "forecast:read")
+  "The period that contains on (default today, Manila); every TrendMetric in enum order."
+  trends(period: TrendPeriod!, on: Date): Trends! @auth(requires: "analytics:read")
+}
