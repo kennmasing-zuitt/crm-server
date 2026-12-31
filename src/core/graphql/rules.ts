@@ -49,7 +49,7 @@ function requirement(raw: string, where: string, known: ReadonlySet<string>): Re
   }
   if (known.has(raw)) return { kind: 'permission', key: raw };
   throw new Error(
-    `${where}: @auth(requires: "${raw}") is not a permission key in src/mods/roles/permissions.ts.`,
+    `${where}: @auth(requires: "${raw}") is not a permission key in src/mods/roles/table.ts.`,
   );
 }
 
