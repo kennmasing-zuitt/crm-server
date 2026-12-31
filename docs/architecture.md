@@ -26,6 +26,10 @@ single records return NOT_FOUND with DENIED/SCOPE audit. DENIED/PERMISSION and D
 also use SECURITY audit events. Audit reads are **Super Admin only**: Support Admin audit
 access from the original scaffold was intentionally removed.
 
+A root field with `@audit` leaves exactly one audit row per successful call. The guard writes
+it from the arguments and result, unless the service already wrote that action itself with
+meta (users.update, change-role, set-status, reset-totp); then the service's row is the one.
+
 Passwords plus TOTP cover enrolment/challenge and replay protection. Sessions have configurable
 idle expiry (default 480 minutes), absolute 12-hour expiry and revocation hooks. Security settings
 bound idle and lockout choices. Rank checks prevent Regular Admin acting on peers; self and
