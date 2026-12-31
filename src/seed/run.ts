@@ -5,6 +5,7 @@ import { connectDb, disconnectDb } from '../core/db/connect.js';
 import { modules } from '../mods/index.js';
 import { usersPort } from '../mods/users/index.js';
 import { seedContext } from './context.js';
+import { runSeeds } from './seeds.js';
 
 // npm run seed                  demo data from every module's seed.ts (never in production)
 // npm run seed -- --bootstrap   only the first Super Admin, from BOOTSTRAP_ADMIN_EMAIL
@@ -50,11 +51,7 @@ async function demo(): Promise<void> {
     log,
     secret,
   });
-  for (const mod of modules) {
-    if (!mod.seed) continue;
-    await mod.seed(ctx);
-    log(`seeded: ${mod.name}`);
-  }
+  await runSeeds(ctx, modules);
   log(`Authenticator URIs of new demo accounts: ${env.SEED_SECRETS_FILE} (mode 600)`);
 }
 

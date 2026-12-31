@@ -54,7 +54,8 @@ there yet. No live provider calls or real email sending are implemented.
 Money uses integer centavos. Manila calendar-date helpers and business-minute arithmetic use
 Mon–Fri 09:00–18:00, excluding the checked-in 2026–2027 holiday list. Demo seed identities derive
 stable ids and TOTP secrets from SEED_TOTP_ROOT; secrets go to a mode-600 ignored file. Module
-seeds execute in registry order; feature seeds are no-ops.
+seeds execute in registry order, then each module's `afterSeed` hook in the same order
+(`src/seed/seeds.ts`): segments store their counts there, once the tickets seed's activity is in.
 
 ## Verification and ownership
 
