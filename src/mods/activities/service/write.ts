@@ -76,7 +76,7 @@ export async function markDone(
   const doc = await ActivityModel.findOneAndUpdate(
     { _id: task._id, kind: 'TASK', version: task.version, doneAt: null },
     { $set: { doneAt: at }, $inc: { version: 1 } },
-    { new: true, session },
+    { returnDocument: 'after', session },
   ).lean<ActivityRow>();
   if (!doc) return null;
   await timeline.add(completedEntry(entryOf(doc), links, at), { session });

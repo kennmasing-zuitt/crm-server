@@ -70,7 +70,7 @@ export async function updateActivity(
     const doc = await ActivityModel.findOneAndUpdate(
       { _id: row._id, version: args.expectedVersion },
       { $set, ...(Object.keys($unset).length ? { $unset } : {}), $inc: { version: 1 } },
-      { new: true, session, runValidators: true },
+      { returnDocument: 'after', session, runValidators: true },
     ).lean<ActivityRow>();
     if (!doc) throw versionConflict(args.expectedVersion + 1);
     const openTask = doc.kind === 'TASK' && !doc.doneAt;
