@@ -4,6 +4,7 @@ import { Types } from 'mongoose';
 import { makeCompany, makeContact } from '../../../test/factories/people.js';
 import type { RoleKey } from '../../roles/index.js';
 import { signedInAs, type SignedIn } from '../../../test/session.js';
+import type { Contact } from '../db/contact.model.js';
 import { contactTokens } from '../service/tokens.js';
 
 /** A cast of signed-in people: three NCR sales (manager, rep, rep2), one Cebu rep, other roles. */
@@ -29,20 +30,17 @@ export async function makeCast(app: Express): Promise<Cast> {
 let counter = 0;
 
 /** A contact owned by `ownerId`, with search tokens as the service writes them. */
-export async function contactOf(ownerId: string, fields: Record<string, unknown> = {}) {
+export async function contactOf(ownerId: string, fields: Partial<Contact> = {}) {
   counter += 1;
-  const name = { given: 'Liza', family: `Soriano${counter}` };
-  const email = `liza.soriano${counter}@habi.com.ph`;
-  const phone = `+63918444${String(1000 + counter).slice(-4)}`;
-  return makeContact({
-    name,
-    email,
-    phone,
+  const base = {
+    name: { given: 'Liza', family: `Soriano${counter}` },
+    email: `liza.soriano${counter}@habi.com.ph`,
+    phone: `+63918444${String(1000 + counter).slice(-4)}`,
     birthDate: '1990-07-21',
     ownerId: new Types.ObjectId(ownerId),
-    searchTokens: contactTokens({ name, email, phone }),
     ...fields,
-  });
+  };
+  return makeContact({ ...base, searchTokens: contactTokens(base) });
 }
 
 export const companyOf = (ownerId: string, fields: Record<string, unknown> = {}) =>
