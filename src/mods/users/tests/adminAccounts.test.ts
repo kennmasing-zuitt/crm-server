@@ -197,8 +197,10 @@ describe('updateAccount', () => {
       name: { display: 'Antonio Luna Bautista Jr.' },
       roleKey: 'SALES_MANAGER',
     });
-    const events = await auditEvents({ action: 'users.update', 'meta.changed': { $exists: true } });
-    expect(events.at(-1)?.meta).toEqual({ changed: ['email', 'name'] });
+    const events = (await auditEvents({ action: 'users.update' })).filter(
+      (e) => String(e.targetId) === target.id,
+    );
+    expect(events.map((e) => e.meta)).toEqual([{ changed: ['email', 'name'] }]);
     const unchanged = await gqlAs(admin, UPDATE, { id: target.id, input: {} });
     expect(unchanged.code).toBeNull();
   });

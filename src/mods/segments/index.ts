@@ -1,6 +1,6 @@
 import type { AppModule } from '../../core/module.js';
 import { segmentsMutation, segmentsQuery } from './resolvers/index.js';
-import { seed } from './seed.js';
+import { refreshCounts, seed } from './seed.js';
 import { canRead, describe } from './service/port.js';
 import { evaluate } from './service/read.js';
 import type { SegmentsPort } from './segments.port.js';
@@ -21,4 +21,5 @@ export const segmentsModule: AppModule = {
   permissions: ['segments:read', 'segments:write'],
   resolvers: { Query: segmentsQuery, Mutation: segmentsMutation },
   seed,
+  afterSeed: refreshCounts,
 };

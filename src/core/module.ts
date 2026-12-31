@@ -50,6 +50,11 @@ export interface AppModule {
   resolvers: IResolvers;
   /** Idempotent demo data (upsert by seedId). Called by src/seed/run.ts in registry order. */
   seed?: (ctx: SeedContext) => Promise<void>;
+  /**
+   * Runs once every module's seed is done (registry order), for stored figures that depend on
+   * data later seeds add (a segment's count depends on the tickets seed's activity).
+   */
+  afterSeed?: (ctx: SeedContext) => Promise<void>;
 }
 
 /** Resolvers for root fields a later slice fills in: each throws NOT_IMPLEMENTED. */

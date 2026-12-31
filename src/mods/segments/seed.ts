@@ -5,7 +5,7 @@ import { seedId } from '../../shared/seed/seedId.js';
 import { SegmentModel } from './db/segment.model.js';
 import type { Rule } from './service/compile.js';
 import { segmentDeps } from './service/deps.js';
-import { run } from './service/read.js';
+import { evaluate, run } from './service/read.js';
 
 const marketing = DEMO_ACCOUNTS.find((a) => a.roleKey === 'MARKETING')!;
 const OWNER = {
@@ -99,4 +99,19 @@ export async function seed(ctx: SeedContext): Promise<void> {
     created += 1;
   }
   ctx.log(`  segments: ${created} created, ${SEED_SEGMENTS.length - created} kept`);
+}
+
+/**
+ * afterSeed: the tickets seed (after this one) adds activity, which moves "Active in the last 30
+ * days". Recounts every demo segment this run created or evaluated (lastEvaluatedAt at or after
+ * the run's start), through the same count the live preview uses; older segments stay as they are.
+ */
+export async function refreshCounts(ctx: SeedContext): Promise<void> {
+  const ids = SEED_SEGMENTS.map((_, n) => seedId(`segments:${n + 1}`));
+  const rows = await SegmentModel.find(
+    { _id: { $in: ids }, lastEvaluatedAt: { $gte: ctx.now } },
+    { _id: 1 },
+  ).lean();
+  for (const row of rows) await evaluate(String(row._id), { limit: 0 });
+  ctx.log(`  segments: ${rows.length} recounted`);
 }

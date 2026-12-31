@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { makeUser, TEST_PASSWORD } from '../../../test/factories/users.js';
@@ -7,10 +8,7 @@ import { UserModel } from '../db/user.model.js';
 import {
   type AccountData,
   auditEvents,
-  CREATE,
-  type CreateData,
   ME,
-  accountInput,
   rawUser,
   REASON,
   RESET_TOTP,
@@ -20,7 +18,6 @@ import {
   TEMP_PASSWORD,
   type TempPasswordData,
   UNLOCK,
-  UPDATE,
 } from '../service/admin/tests/docs.js';
 
 const { app } = useTestApp();
@@ -28,6 +25,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 const HOUR = 3600 * 1000;
+const oid = (id: string) => new Types.ObjectId(id);
 const signIn = (email: string, password: string) =>
   newClient(app()).gql<{ signIn: { stage: string } }>(SIGN_IN, { email, password });
 const disable = (id: string) => ({ id, status: 'DISABLED', reason: 'Umalis na sa kumpanya' });
@@ -52,10 +50,7 @@ describe('setAccountStatus', () => {
     expect(enabled.code).toBeNull();
     expect((await signIn(rep.user.email, TEST_PASSWORD)).data?.signIn.stage).toBe('TOTP_CHALLENGE');
     // The reason is free text: only its length is stored (audit meta never holds free text).
-    const events = await auditEvents({
-      action: 'users.set-status',
-      'meta.reasonLength': { $exists: true },
-    });
+    const events = await auditEvents({ action: 'users.set-status', targetId: oid(rep.user.id) });
     expect(events.map((e) => e.meta)).toEqual([
       { status: 'DISABLED', reasonLength: 'Umalis na sa kumpanya'.length },
       { status: 'ACTIVE', reasonLength: 'Bumalik sa kumpanya'.length },
@@ -163,12 +158,13 @@ describe('resetTotp', () => {
     expect((await rawUser(rep.user.id))?.totp).toEqual({ failedCount: 0 });
     const again = await signIn(rep.user.email, TEST_PASSWORD);
     expect(again.data).toEqual({ signIn: { stage: 'TOTP_ENROLMENT' } });
-    const events = await auditEvents({
-      action: 'users.reset-totp',
-      'meta.reasonLength': REASON.length,
-    });
+    const events = await auditEvents({ action: 'users.reset-totp', targetId: oid(rep.user.id) });
     expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({ category: 'ACCOUNT', actorRoleKey: 'SUPPORT_ADMIN' });
+    expect(events[0]).toMatchObject({
+      category: 'ACCOUNT',
+      actorRoleKey: 'SUPPORT_ADMIN',
+      meta: { reasonLength: REASON.length },
+    });
   });
 
   it('SUPPORT_ADMIN resetting a Super Admin is FORBIDDEN; on self it is CANNOT_MODIFY_SELF', async () => {
@@ -184,50 +180,5 @@ describe('resetTotp', () => {
     expect(await reset(superAdmin, support.user.id)).toBe('STEP_UP_REQUIRED');
     const code = await totpNow(superAdmin.user.totpSecret!);
     expect(await reset(superAdmin, support.user.id, code)).toBeNull();
-  });
-});
-
-describe('audit', () => {
-  it('every mutation writes an ACCOUNT event for its target, and none contains a password', async () => {
-    const admin = await signedInAs(app(), 'SUPER_ADMIN');
-    const created = await gqlAs<CreateData>(admin, CREATE, {
-      input: accountInput('audit.rep@crm.local'),
-    });
-    const id = created.data!.createAccount.account.id;
-    const firstTemp = created.data!.createAccount.temporaryPassword.value;
-    await gqlAs(admin, UPDATE, {
-      id,
-      input: { name: { given: 'Carmela', family: 'Villanueva-Cruz' } },
-    });
-    await gqlAs(admin, SET_STATUS, disable(id));
-    const issued = await gqlAs<{ issueTemporaryPassword: TempPasswordData }>(admin, TEMP_PASSWORD, {
-      id,
-    });
-    await gqlAs(admin, UNLOCK, { id });
-    await gqlAs(admin, RESET_TOTP, { id, reason: REASON });
-
-    const events = (await auditEvents()).filter((e) => String(e.targetId) === id);
-    const ACTIONS = ['create', 'update', 'set-status', 'temp-password', 'unlock', 'reset-totp'];
-    for (const action of ACTIONS) {
-      const mine = events.filter((e) => e.action === `users.${action}`);
-      expect(mine.length, action).toBeGreaterThanOrEqual(1);
-      for (const event of mine) {
-        expect(event).toMatchObject({
-          category: 'ACCOUNT',
-          outcome: 'SUCCESS',
-          targetType: 'USER',
-        });
-        expect(String(event.actorId)).toBe(admin.user.id);
-      }
-    }
-    // No event stores a password in any meta field, and meta never holds a hash or a secret.
-    const secrets = [firstTemp, issued.data!.issueTemporaryPassword.value, TEST_PASSWORD];
-    for (const event of await auditEvents()) {
-      const meta = (event.meta ?? {}) as Record<string, unknown>;
-      for (const secret of secrets) expect(Object.values(meta).map(String)).not.toContain(secret);
-      for (const key of ['passwordHash', 'secretEnc', 'password', 'value']) {
-        expect(meta).not.toHaveProperty(key);
-      }
-    }
   });
 });

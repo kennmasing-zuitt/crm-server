@@ -1,7 +1,7 @@
 import type { GraphQLFieldResolver } from 'graphql';
 
 import { AppError } from '../errors/AppError.js';
-import { eventFor } from './auditEvent.js';
+import { eventFor, watchOwnEvent } from './auditEvent.js';
 import type { RequestContext } from './context.js';
 import type { Limiters } from './limits.js';
 import type { FieldRule, Requirement } from './rules.js';
@@ -62,9 +62,12 @@ export function guard(rule: FieldRule, resolve: Resolver, deps: GuardDeps): Reso
           .catch(() => {});
         throw new AppError('FORBIDDEN', 'You do not have access to this.');
       }
-      // 4. Resolve, then audit. Fail closed: no audit event, no result.
-      const result = await resolve(parent, args, ctx, info);
-      if (rule.audit) {
+      // 4. Resolve, then audit: one row per call. A resolver that wrote the field's own action
+      // itself (with meta) has written that row. Fail closed: no audit event, no result.
+      if (!rule.audit) return await resolve(parent, args, ctx, info);
+      const own = watchOwnEvent(ctx, rule.audit);
+      const result = await resolve(parent, args, own.ctx, info);
+      if (!own.written()) {
         try {
           await ctx.audit(eventFor(rule.audit, 'SUCCESS', args, result));
         } catch (error) {

@@ -1,4 +1,10 @@
-import type { AuditCategory, AuditInput, AuditOutcome, AuditTargetType } from './context.js';
+import type {
+  AuditCategory,
+  AuditInput,
+  AuditOutcome,
+  AuditTargetType,
+  RequestContext,
+} from './context.js';
 
 const BY_MODULE: Record<string, { category: AuditCategory; targetType?: AuditTargetType }> = {
   auth: { category: 'AUTH' },
@@ -45,4 +51,20 @@ export function eventFor(
     event.targetId = id(result.id) ?? id(bag(result.account).id) ?? id(args.id);
   }
   return event;
+}
+
+/**
+ * The context a resolver of an @audit field runs with: the same request, but it notes whether
+ * the resolver wrote the field's own action with outcome SUCCESS itself (a service does that to
+ * add meta, e.g. users.set-status with the new status). The guard then writes nothing, so each
+ * call leaves exactly one row. Every other event passes through unchanged.
+ */
+export function watchOwnEvent(ctx: RequestContext, action: string) {
+  let written = false;
+  const scoped: RequestContext = Object.create(ctx) as RequestContext;
+  scoped.audit = async (event) => {
+    await ctx.audit(event);
+    if (event.action === action && event.outcome === 'SUCCESS') written = true;
+  };
+  return { ctx: scoped, written: () => written };
 }
