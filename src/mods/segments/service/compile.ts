@@ -1,65 +1,27 @@
 import { Types } from 'mongoose';
 
 import { AppError } from '../../../core/errors/AppError.js';
-import { addDays, isCalendarDate, manilaDate, manilaInstant } from '../../../shared/time/manila.js';
+import { addDays, manilaDate, manilaInstant } from '../../../shared/time/manila.js';
 import type { CompanyFieldTest, ContactSegmentFilter } from '../../contacts/index.js';
-import { FIELD_SPECS, OP_LABELS, type SegmentField, type SegmentOp } from './fields.js';
+import { FIELD_SPECS } from './fields.js';
+import { type CompanyIds, type Condition, invalid, operand, type Rule } from './operand.js';
 
-export interface Condition {
-  field: SegmentField;
-  op: SegmentOp;
-  value?: string | null;
-  values?: readonly string[] | null;
-  days?: number | null;
-}
-export interface Rule {
-  op: 'AND' | 'OR';
-  conditions: readonly Condition[];
-  groups: ReadonlyArray<{ op: 'AND' | 'OR'; conditions: readonly Condition[] }>;
-}
-
-export type CompanyIds = (test: CompanyFieldTest) => Promise<string[]>;
-
-const invalid = (where: string, message: string) =>
-  new AppError('SEGMENT_RULE_INVALID', `${where}: ${message}`);
-/** Escaped for a literal match: raw input never becomes regex syntax. */
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const exact = (text: string) => new RegExp(`^${escape(text)}$`, 'i');
-const set = (extra: Record<string, unknown>) => ({ $exists: true, $nin: [null, ''], ...extra });
-const month = (m: string) => new RegExp(`^\\d{4}-${m.padStart(2, '0')}-`);
-
-/** Exactly the operand the operator takes, each value valid for the field. */
-function operand(c: Condition, where: string): string[] {
-  const spec = FIELD_SPECS[c.field];
-  const label = `${spec.label} ${OP_LABELS[c.op]}`;
-  if (!spec.ops.includes(c.op))
-    throw invalid(where, `${spec.label} cannot use "${OP_LABELS[c.op]}".`);
-  const has = { value: c.value != null, values: c.values != null, days: c.days != null };
-  const want =
-    c.op === 'IN'
-      ? 'values'
-      : c.op === 'WITHIN_DAYS'
-        ? 'days'
-        : c.op === 'IS_EMPTY'
-          ? null
-          : 'value';
-  if (want && !has[want]) throw invalid(where, `${label} needs ${want}.`);
-  for (const key of ['value', 'values', 'days'] as const) {
-    if (key !== want && has[key]) throw invalid(where, `${label} takes no ${key}.`);
-  }
-  const list = want === 'value' ? [c.value!] : want === 'values' ? [...c.values!] : [];
-  if (want === 'values' && list.length === 0)
-    throw invalid(where, `${label} needs at least one value.`);
-  for (const v of list) {
-    if (spec.values && !spec.values.includes(v))
-      throw invalid(where, `"${v}" is not a ${spec.label.toLowerCase()}.`);
-    if (spec.kind === 'date' && !isCalendarDate(v))
-      throw invalid(where, `${label} needs a date (YYYY-MM-DD).`);
-  }
-  return list;
-}
+export type { CompanyIds, Condition, Rule } from './operand.js';
 
 type Filter = Record<string, unknown>;
+
+/** Escaped for a literal match: raw input never becomes regex syntax. */
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const ci = (pattern: string) => ({ $regex: pattern, $options: 'i' });
+const exact = (text: string) => ci(`^${escape(text)}$`);
+/** Birth month on a 'YYYY-MM-DD' string; built from a validated 1-12, never from text. */
+const month = (m: string) => ({ $regex: `^\\d{4}-${m.padStart(2, '0')}-` });
+/** Set (not missing, null or blank) and passing `test`. */
+const set = (test: Filter) => ({ $exists: true, $nin: [null, ''], ...test });
+const anyOf = (path: string, tests: readonly Filter[]) => ({
+  $or: tests.map((t) => ({ [path]: t })),
+});
+const blank = (path: string) => ({ [path]: { $in: [null, ''] } });
 
 async function condition(
   c: Condition,
@@ -73,35 +35,22 @@ async function condition(
   const p = spec.path;
   switch (spec.kind) {
     case 'enum':
-      return c.op === 'EQ'
-        ? { [p]: v }
-        : c.op === 'NEQ'
-          ? { [p]: set({ $ne: v }) }
-          : c.op === 'IN'
-            ? { [p]: { $in: vs } }
-            : { [p]: { $in: [null, ''] } };
+      if (c.op === 'EQ') return { [p]: v };
+      if (c.op === 'NEQ') return { [p]: set({ $ne: v }) };
+      return c.op === 'IN' ? { [p]: { $in: vs } } : blank(p);
     case 'text':
       if (c.op === 'EQ') return { [p]: exact(v) };
       if (c.op === 'NEQ') return { [p]: set({ $not: exact(v) }) };
-      if (c.op === 'IN') return { [p]: { $in: vs.map(exact) } };
-      if (c.op === 'CONTAINS') return { [p]: new RegExp(escape(v), 'i') };
-      return { [p]: { $in: [null, ''] } };
+      if (c.op === 'IN') return anyOf(p, vs.map(exact));
+      return c.op === 'CONTAINS' ? { [p]: ci(escape(v)) } : blank(p);
     case 'tag':
-      return c.op === 'EQ'
-        ? { tags: v }
-        : c.op === 'NEQ'
-          ? { tags: { $ne: v } }
-          : c.op === 'IN'
-            ? { tags: { $in: vs } }
-            : { 'tags.0': { $exists: false } };
+      if (c.op === 'EQ') return { tags: v };
+      if (c.op === 'NEQ') return { tags: { $ne: v } };
+      return c.op === 'IN' ? { tags: { $in: vs } } : { $or: [{ tags: [] }, { tags: null }] };
     case 'month':
-      return c.op === 'EQ'
-        ? { [p]: month(v) }
-        : c.op === 'NEQ'
-          ? { [p]: set({ $not: month(v) }) }
-          : c.op === 'IN'
-            ? { [p]: { $in: vs.map(month) } }
-            : { [p]: { $in: [null, ''] } };
+      if (c.op === 'EQ') return { [p]: month(v) };
+      if (c.op === 'NEQ') return { [p]: set({ $not: month(v) }) };
+      return c.op === 'IN' ? anyOf(p, vs.map(month)) : blank(p);
     case 'date':
       if (c.op === 'BEFORE') return { [p]: { $lt: manilaInstant(v) } };
       if (c.op === 'AFTER') return { [p]: { $gte: manilaInstant(addDays(v, 1)) } };
@@ -110,9 +59,8 @@ async function condition(
       return { [p]: null };
     case 'company': {
       const op = c.op as CompanyFieldTest['op'];
-      const ids = (await companyIds({ field: p as CompanyFieldTest['field'], op, values: vs })).map(
-        (id) => new Types.ObjectId(id),
-      );
+      const found = await companyIds({ field: p as CompanyFieldTest['field'], op, values: vs });
+      const ids = found.map((id) => new Types.ObjectId(id));
       return op === 'IS_EMPTY'
         ? { $or: [{ companyId: { $in: ids } }, { companyId: null }] }
         : { companyId: { $in: ids } };
@@ -121,8 +69,9 @@ async function condition(
 }
 
 /**
- * Rule -> contacts filter (plan C section 6). Only whitelisted fields and operators; never
- * $where, $expr or regex syntax from input (text is escaped; months are built from 1-12).
+ * Rule -> contacts filter (plan C section 6), in the plain form contactsPort.segmentQuery
+ * accepts: whitelisted contact paths; $eq/$ne/$in/$nin/$lt/$gte/$exists/$not; string $regex with
+ * at most the i option (text escaped, months built from 1-12); $and/$or. Never $where or $expr.
  * Company fields resolve to company ids first. Throws SEGMENT_RULE_INVALID naming the condition.
  */
 export async function compileRule(

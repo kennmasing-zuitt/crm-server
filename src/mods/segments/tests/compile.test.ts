@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { buildSchema, type GraphQLEnumType } from 'graphql';
+import { Types } from 'mongoose';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { useTestDb } from '../../../test/harness.js';
@@ -210,31 +211,71 @@ describe('compileRule refuses what the whitelist does not allow (SEGMENT_RULE_IN
     );
   });
 
-  it('never emits $where, $expr or a string regex operator', async () => {
+  it('emits only the plain form segmentQuery accepts, for every field and operator', async () => {
+    // The contract contactsPort.segmentQuery enforces: known paths, plain operators, string $regex
+    // with at most the i option, $and/$or; no RegExp objects, $where, $expr or dotted paths.
+    const PATHS = new Set([
+      'lifecycle',
+      'source',
+      'city',
+      'province',
+      'tags',
+      'jobTitle',
+      'gender',
+      'birthDate',
+      'companyId',
+      'createdAt',
+      'lastActivityAt',
+    ]);
+    const OPS = new Set([
+      '$eq',
+      '$ne',
+      '$in',
+      '$nin',
+      '$lt',
+      '$gte',
+      '$exists',
+      '$regex',
+      '$options',
+      '$not',
+    ]);
+    const conditions: Condition[] = Object.entries(FIELD_SPECS).flatMap(([field, spec]) =>
+      spec.ops.map((op): Condition => {
+        const sample = spec.values?.[0] ?? (spec.kind === 'date' ? '2026-01-01' : '$where.*');
+        const base = { field: field as Condition['field'], op };
+        return op === 'IN'
+          ? { ...base, values: [sample] }
+          : op === 'WITHIN_DAYS'
+            ? { ...base, days: 7 }
+            : op === 'IS_EMPTY'
+              ? base
+              : { ...base, value: sample };
+      }),
+    );
     const filter = await compileRule(
       {
         op: 'OR',
-        conditions: [
-          { field: 'CITY', op: 'CONTAINS', value: '$where' },
-          { field: 'TAG', op: 'EQ', value: '{"$gt":""}' },
-        ],
-        groups: [],
+        conditions: conditions.slice(0, 20),
+        groups: [{ op: 'AND', conditions: conditions.slice(20, 40) }],
       },
       NOW,
       companyIdsWhere,
     );
-    const keys: string[] = [];
-    const walk = (v: unknown) => {
-      if (v && typeof v === 'object' && !(v instanceof RegExp))
-        for (const [k, inner] of Object.entries(v)) {
-          keys.push(k);
-          walk(inner);
-        }
+    const bad: string[] = [];
+    const walk = (v: unknown, inField: boolean) => {
+      if (v instanceof RegExp) bad.push('RegExp');
+      if (!v || typeof v !== 'object' || v instanceof Date || v instanceof Types.ObjectId) return;
+      if (Array.isArray(v)) return v.forEach((x) => walk(x, inField));
+      for (const [k, inner] of Object.entries(v)) {
+        if (k === '$and' || k === '$or') walk(inner, false);
+        else if (!inField && PATHS.has(k)) walk(inner, true);
+        else if (inField && OPS.has(k)) walk(inner, true);
+        else bad.push(k);
+      }
     };
-    walk(filter);
-    expect(keys).not.toContain('$where');
-    expect(keys).not.toContain('$expr');
-    expect(keys).not.toContain('$regex');
+    walk(filter, false);
+    expect(conditions.length).toBeGreaterThan(20);
+    expect(bad).toEqual([]);
   });
 });
 
