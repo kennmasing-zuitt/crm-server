@@ -17,7 +17,7 @@
     "pretypecheck": "npm run -s gen",
     "typecheck": "tsc --noEmit",
     "prelint": "npm run -s gen",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "boundaries": "node scripts/check-mod-names.mjs && depcruise . --config .dependency-cruiser.cjs --output-type err-long",
     "pretest": "npm run -s gen",
     "test": "vitest run",
@@ -63,6 +63,6 @@
   },
   "description": "CRM: GraphQL API",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.18.0"
   }
 }

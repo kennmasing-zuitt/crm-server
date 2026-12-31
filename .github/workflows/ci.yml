@@ -24,8 +24,7 @@ jobs:
       - name: MongoDB 8 replica set rs0 (ulimit -n 65536 first)
         run: bash scripts/ci-mongo.sh
       - run: npm ci
-      # The `npm run verify` order, step by step, with lint at --max-warnings 0 (package.json's
-      # `lint` script has no flag; changing package.json is a Staff request, see the report).
+      # The `npm run verify` order, step by step; local lint also rejects warnings.
       - run: npm run -s lines
       - run: npm run -s format:check
       - run: npm run -s typecheck
