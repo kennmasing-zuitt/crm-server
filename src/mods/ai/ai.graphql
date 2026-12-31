@@ -1,0 +1,36 @@
+"Fixed hosts only: api.anthropic.com, api.openai.com, generativelanguage.googleapis.com, openrouter.ai."
+enum AiProvider {
+  ANTHROPIC
+  OPENAI
+  GEMINI
+  OPENROUTER
+}
+"""
+The visitor's own key lives in server memory for this session only. It is set and cleared over
+POST /ai/key and POST /ai/key/clear, never through GraphQL, and never returned.
+"""
+type AiStatus {
+  available: Boolean!
+  "Null when no key is set."
+  provider: AiProvider
+  "The allow-listed model in use; null when no key is set."
+  model: String
+}
+type AiText {
+  text: String!
+}
+extend type Query {
+  aiStatus: AiStatus! @auth(requires: "ai:use")
+}
+extend type Mutation {
+  """
+  A reply draft. ref TICKET drafts the next customer reply from the ticket's messages; CONTACT,
+  COMPANY or DEAL drafts an email from the record's activity thread. instruction 0-300. NOT_FOUND
+  when the record is not readable; AI_UNAVAILABLE without a key.
+  """
+  draftReply(ref: RecordRefInput!, instruction: String): AiText!
+    @auth(requires: "ai:use")
+    @limit(bucket: AI)
+  "A short summary of a CONTACT, COMPANY, DEAL or TICKET thread. Errors as draftReply."
+  summarizeRecord(ref: RecordRefInput!): AiText! @auth(requires: "ai:use") @limit(bucket: AI)
+}

@@ -1,0 +1,88 @@
+enum Industry {
+  AGRICULTURE
+  BPO
+  CONSTRUCTION
+  EDUCATION
+  FINANCE
+  FOOD_BEVERAGE
+  HEALTHCARE
+  LOGISTICS
+  MANUFACTURING
+  REAL_ESTATE
+  RETAIL
+  TECHNOLOGY
+}
+"Employee head-count band"
+enum CompanySize {
+  S_1_10
+  S_11_50
+  S_51_200
+  S_201_1000
+  S_1000_PLUS
+}
+"An account (organisation)."
+type Company {
+  id: ID!
+  name: String!
+  "Bare host, e.g. ayalaland.com.ph"
+  domain: String
+  industry: Industry
+  size: CompanySize
+  city: String
+  province: String
+  "E.164"
+  phone: String
+  owner: UserRef!
+  lastActivityAt: DateTime
+  archived: Boolean!
+  version: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+type CompanyPage {
+  items: [Company!]!
+  "Matches for the filter inside the caller's scope."
+  total: Int!
+  "Null on the last page."
+  nextCursor: String
+}
+input CompanyFilter {
+  "2-60 characters; name word or domain prefix."
+  q: String
+  ownerId: ID
+  industry: Industry
+  size: CompanySize
+  "Default false: archived companies are left out."
+  archived: Boolean = false
+}
+"""
+Lengths after trim + NFC. name 1-120 (unique after normalising case, spaces and punctuation:
+COMPANY_NAME_TAKEN); domain ≤253, a bare host; city/province ≤60; phone E.164 ≤16. ownerId
+defaults to the caller and must be an active account inside the caller's companies:write scope
+(OWNER_NOT_ELIGIBLE).
+"""
+input CompanyInput {
+  name: String!
+  domain: String
+  industry: Industry
+  size: CompanySize
+  city: String
+  province: String
+  phone: String
+  ownerId: ID
+}
+extend type Query {
+  "first 1-50 (default 20), ordered by name."
+  companies(filter: CompanyFilter, cursor: String, first: Int = 20): CompanyPage!
+    @auth(requires: "companies:read")
+  "NOT_FOUND when missing or outside the caller's scope."
+  company(id: ID!): Company! @auth(requires: "companies:read")
+}
+extend type Mutation {
+  createCompany(input: CompanyInput!): Company! @auth(requires: "companies:write")
+  "Replaces every field of the form. VERSION_CONFLICT when expectedVersion is stale."
+  updateCompany(id: ID!, expectedVersion: Int!, input: CompanyInput!): Company!
+    @auth(requires: "companies:write")
+  "Never a hard delete; the company leaves lists and search."
+  archiveCompany(id: ID!, expectedVersion: Int!): Company! @auth(requires: "companies:write")
+}

@@ -1,0 +1,141 @@
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+"""
+NEW (unanswered) → OPEN → PENDING (waiting on the customer) → RESOLVED → CLOSED (final; sends
+the CSAT request).
+"""
+enum TicketStatus {
+  NEW
+  OPEN
+  PENDING
+  RESOLVED
+  CLOSED
+}
+"""
+First-response SLA (4 business hours, Mon-Fri 09:00-18:00 Manila minus PH holidays), computed at
+read: MET (first public reply on time), BREACHED (late or overdue), AT_RISK (under 60 business
+minutes left), ON_TRACK.
+"""
+enum SlaState {
+  ON_TRACK
+  AT_RISK
+  BREACHED
+  MET
+}
+type Csat {
+  "1-5"
+  score: Int!
+  comment: String
+  at: DateTime!
+}
+type Ticket {
+  id: ID!
+  "TCK-YY-NNNNNNN-C"
+  ref: String!
+  subject: String!
+  description: String!
+  contactId: ID!
+  "Null when the caller may not read the contact."
+  contact: RecordRef
+  companyId: ID
+  company: RecordRef
+  priority: TicketPriority!
+  status: TicketStatus!
+  "Null while unassigned (empty pool, or every pool agent disabled)."
+  assignee: UserRef
+  firstResponseDueAt: DateTime!
+  firstRespondedAt: DateTime
+  slaState: SlaState!
+  closedAt: DateTime
+  csat: Csat
+  lastActivityAt: DateTime
+  version: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+type TicketMessage {
+  id: ID!
+  authorId: ID!
+  "Snapshot at the time of writing."
+  authorName: String!
+  body: String!
+  "true = reply to the customer; false = internal note."
+  public: Boolean!
+  at: DateTime!
+}
+type TicketDetail {
+  ticket: Ticket!
+  "Oldest first."
+  messages: [TicketMessage!]!
+}
+type TicketPage {
+  items: [Ticket!]!
+  total: Int!
+  "Null on the last page."
+  nextCursor: String
+}
+type TicketRouting {
+  "Round-robin pool, in order."
+  agents: [UserRef!]!
+}
+"What the public CSAT page shows for a valid token."
+type CsatRequest {
+  ticketRef: String!
+  subject: String!
+  expiresAt: DateTime!
+}
+input TicketFilter {
+  status: TicketStatus
+  "Assigned to me."
+  mine: Boolean
+  slaState: SlaState
+  contactId: ID
+  companyId: ID
+}
+"""
+subject 1-160, description 1-5000 (trim + NFC); contactId required and readable; companyId
+defaults to the contact's company. Round robin assigns it.
+"""
+input OpenTicketInput {
+  subject: String!
+  description: String!
+  contactId: ID!
+  companyId: ID
+  priority: TicketPriority = NORMAL
+}
+extend type Query {
+  "Most urgent SLA first; first 1-50 (default 20)."
+  tickets(filter: TicketFilter, cursor: String, first: Int = 20): TicketPage!
+    @auth(requires: "tickets:read")
+  "NOT_FOUND when missing or outside the caller's scope."
+  ticket(id: ID!): TicketDetail! @auth(requires: "tickets:read")
+  ticketRouting: TicketRouting! @auth(requires: "tickets:configure")
+  "CSAT_TOKEN_INVALID for an unknown or expired token; CSAT_ALREADY_SUBMITTED once used."
+  csatRequest(token: String!): CsatRequest! @auth(requires: "public") @limit(bucket: AUTH)
+}
+extend type Mutation {
+  openTicket(input: OpenTicketInput!): Ticket! @auth(requires: "tickets:write")
+  """
+  body 1-5000. The first public reply sets firstRespondedAt and moves NEW to OPEN. CLOSED
+  tickets take no reply (TICKET_STATE).
+  """
+  replyToTicket(id: ID!, body: String!, public: Boolean!): TicketDetail!
+    @auth(requires: "tickets:write")
+  "Any status but CLOSED (use closeTicket); CLOSED tickets do not change (TICKET_STATE)."
+  setTicketStatus(id: ID!, status: TicketStatus!, expectedVersion: Int!): Ticket!
+    @auth(requires: "tickets:write")
+  "Closes the ticket and writes a one-time CSAT link (14 days) to the outbox."
+  closeTicket(id: ID!, expectedVersion: Int!): Ticket! @auth(requires: "tickets:write")
+  "assigneeId: an active Support Agent (AGENT_NOT_ELIGIBLE)."
+  assignTicket(id: ID!, assigneeId: ID!): Ticket! @auth(requires: "tickets:assign")
+  "0-50 distinct active Support Agents (AGENT_NOT_ELIGIBLE); the order is the rotation."
+  setRoutingPool(agentIds: [ID!]!): TicketRouting! @auth(requires: "tickets:configure")
+  "score 1-5, comment 0-500. Single use (CSAT_ALREADY_SUBMITTED). Returns true."
+  submitCsat(token: String!, score: Int!, comment: String): Boolean!
+    @auth(requires: "public")
+    @limit(bucket: AUTH)
+}
