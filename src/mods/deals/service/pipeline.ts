@@ -1,7 +1,7 @@
 import type { PortCaller } from '../../../core/module.js';
 import type { Pipeline, PipelineColumn } from '../../../generated/graphql.js';
 import { sumCentavos } from '../../../shared/money.js';
-import { manilaDate, manilaInstant } from '../../../shared/time/manila.js';
+import { addDays, manilaDate, manilaInstant } from '../../../shared/time/manila.js';
 import { DealModel, type DealStage, OPEN_STAGES } from '../db/deal.model.js';
 import { type DealRow, mapDeals } from '../dto/deal.map.js';
 import { probabilityOf, weightedOf } from './rules.js';
@@ -12,13 +12,16 @@ export const COLUMN_CARDS = 200;
 
 const CLOSED_STAGES = ['WON', 'LOST'] as const;
 
-/** [start, end) of the Manila calendar quarter holding `now`, as instants. */
-export function manilaQuarter(now: Date): { start: Date; end: Date } {
-  const [y, m] = manilaDate(now).split('-').map(Number) as [number, number];
-  const first = Math.floor((m - 1) / 3) * 3 + 1;
-  const date = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}-01`;
-  const next = first + 3 > 12 ? date(y + 1, 1) : date(y, first + 3);
-  return { start: manilaInstant(date(y, first)), end: manilaInstant(next) };
+/** Days of closed deals the board shows (DECISIONS 21): a rolling window, so it never empties at a quarter turn. */
+export const CLOSED_WINDOW_DAYS = 90;
+
+/** [start, end) of the closed window: Manila midnight 89 days before today, to the next Manila midnight. */
+export function closedWindow(now: Date): { start: Date; end: Date } {
+  const today = manilaDate(now);
+  return {
+    start: manilaInstant(addDays(today, -(CLOSED_WINDOW_DAYS - 1))),
+    end: manilaInstant(addDays(today, 1)),
+  };
 }
 
 function column(
@@ -37,11 +40,11 @@ function column(
 }
 
 /**
- * The WON and LOST columns (DECISIONS 20): deals of the scope closed in this Manila quarter.
+ * The WON and LOST columns (DECISIONS 20, 21): deals of the scope closed in the last 90 Manila days.
  * Totals cover all of them; cards are the 200 most recently closed (closedAt, then id).
  */
 async function closedColumns(ctx: PortCaller, owners: Record<string, unknown>, now: Date) {
-  const { start, end } = manilaQuarter(now);
+  const { start, end } = closedWindow(now);
   const closedAt = { $gte: start, $lt: end };
   const amounts = await DealModel.find({ ...owners, stage: { $in: [...CLOSED_STAGES] }, closedAt })
     .select('stage amount')
@@ -68,7 +71,7 @@ async function closedColumns(ctx: PortCaller, owners: Record<string, unknown>, n
 /**
  * pipeline(scope): the four open columns in stage order. count / total / weighted cover every
  * deal of the column in scope (weighted rounded per deal, then summed); `deals` holds the first
- * 200 by board position; `closed` adds WON and LOST for this Manila quarter. Asking wider than
+ * 200 by board position; `closed` adds WON and LOST closed in the last 90 Manila days. Asking wider than
  * the caller's deals:read scope is FORBIDDEN.
  */
 export async function pipeline(

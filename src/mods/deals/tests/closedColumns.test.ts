@@ -5,10 +5,10 @@ import { addDays, manilaDate, manilaInstant } from '../../../shared/time/manila.
 import { useTestApp } from '../../../test/harness.js';
 import { gqlAs } from '../../../test/session.js';
 import { DealModel } from '../db/deal.model.js';
-import { manilaQuarter } from '../service/pipeline.js';
+import { CLOSED_WINDOW_DAYS, closedWindow } from '../service/pipeline.js';
 import { appOptions, createAs, MOVE, salesPerson } from './helpers.js';
 
-// pipeline.closed (DECISIONS 20): WON and LOST closed this Manila quarter, in scope.
+// pipeline.closed (DECISIONS 20, 21): WON and LOST closed in the last 90 Manila days, in scope.
 const { app } = useTestApp(appOptions());
 type People = Awaited<ReturnType<typeof salesPerson>>;
 let rep: People, rep2: People, manager: People;
@@ -58,17 +58,18 @@ beforeAll(async () => {
   manager = await salesPerson(app(), 'SALES_MANAGER');
   rep = await salesPerson(app(), 'SALES_REP');
   rep2 = await salesPerson(app(), 'SALES_REP');
-  const lastQuarter = manilaDate(new Date(manilaQuarter(new Date()).start.getTime() - 1));
-  ids.wonEarly = await closed(rep, 10_000_00, 'WON', manilaDate(manilaQuarter(new Date()).start));
+  const today = manilaDate(new Date());
+  const firstDay = addDays(today, -(CLOSED_WINDOW_DAYS - 1));
+  ids.wonEarly = await closed(rep, 10_000_00, 'WON', firstDay);
   ids.wonLate = await closed(rep, 25_000_50, 'WON');
   ids.lost = await closed(rep, 7_500_00, 'LOST');
-  ids.lastQuarter = await closed(rep, 99_000_00, 'WON', lastQuarter);
+  ids.beforeWindow = await closed(rep, 99_000_00, 'WON', addDays(firstDay, -1));
   ids.rep2Won = await closed(rep2, 3_000_00, 'WON');
   await createAs(rep, { amount: 1_00 });
 });
 
 describe('pipeline.closed', () => {
-  it('WON then LOST for this quarter: totals, weighted = total for WON and 0 for LOST, newest first', async () => {
+  it('WON then LOST for the last 90 days: totals, weighted = total for WON and 0 for LOST, newest first', async () => {
     const { columns, closed: done } = await board(rep);
     expect(columns.map((c) => c.stage)).toEqual(['LEAD', 'QUALIFIED', 'PROPOSAL', 'NEGOTIATION']);
     expect(done.map((c) => [c.stage, c.count, c.total, c.weighted])).toEqual([
@@ -84,7 +85,7 @@ describe('pipeline.closed', () => {
       company: { id: rep.companyId },
     });
     const all = done.flatMap((c) => c.deals.map((d) => d.id));
-    expect(all).not.toContain(ids.lastQuarter);
+    expect(all).not.toContain(ids.beforeWindow);
     expect(all).not.toContain(ids.rep2Won);
   });
 
@@ -98,20 +99,20 @@ describe('pipeline.closed', () => {
     expect((await gqlAs(rep, BOARD, { scope: 'TEAM' })).code).toBe('FORBIDDEN');
   });
 
-  it('the Manila quarter turns at local midnight', () => {
-    // 1 Jan 2027 00:30 Manila is 31 Dec 16:30 UTC.
-    expect(manilaQuarter(new Date('2026-12-31T16:30:00Z'))).toEqual({
-      start: manilaInstant('2027-01-01'),
-      end: manilaInstant('2027-04-01'),
+  it('the window is 90 Manila days and does not empty when the quarter turns', () => {
+    // 1 Jan 2027 00:30 Manila is 31 Dec 16:30 UTC: the window still holds December.
+    expect(closedWindow(new Date('2026-12-31T16:30:00Z'))).toEqual({
+      start: manilaInstant('2026-10-04'),
+      end: manilaInstant('2027-01-02'),
     });
-    expect(manilaQuarter(new Date('2026-12-31T15:59:00Z'))).toEqual({
-      start: manilaInstant('2026-10-01'),
+    expect(closedWindow(new Date('2026-12-31T15:59:00Z'))).toEqual({
+      start: manilaInstant('2026-10-03'),
       end: manilaInstant('2027-01-01'),
     });
   });
 
   it('is served by the stage/closedAt index without an in-memory sort', async () => {
-    const { start, end } = manilaQuarter(new Date());
+    const { start, end } = closedWindow(new Date());
     const plan = (await DealModel.find({ stage: 'WON', closedAt: { $gte: start, $lt: end } })
       .sort({ closedAt: -1, _id: -1 })
       .limit(200)
