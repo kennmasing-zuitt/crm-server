@@ -36,7 +36,8 @@ export const timelineEntrySchema = new Schema(
   {
     at: { type: Date, required: true },
     kind: { type: String, enum: TIMELINE_KINDS, required: true },
-    actorId: { type: ObjectId, required: true },
+    /** Null only for the system actor of a public action (CUSTOMER_ACTOR, core/ports.ts). */
+    actorId: { type: ObjectId, default: null },
     actorName: { type: String, required: true, maxlength: TIMELINE_LIMITS.actorName },
     subject: { type: subjectSchema, required: true },
     refs: {

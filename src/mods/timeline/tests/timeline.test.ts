@@ -1,7 +1,12 @@
 import mongoose, { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 
-import type { RecordRef, RecordRefInput, TimelineEntryInput } from '../../../core/ports.js';
+import {
+  CUSTOMER_ACTOR,
+  type RecordRef,
+  type RecordRefInput,
+  type TimelineEntryInput,
+} from '../../../core/ports.js';
 import type { TimelineHook } from '../../../core/providers.js';
 import { fakeContext } from '../../../test/contexts.js';
 import { useTestDb } from '../../../test/harness.js';
@@ -66,6 +71,24 @@ describe('ctx.timeline writer', () => {
       expect((await timelinePort.latestFor(r))?.id, r.type).toBe(saved.id);
     }
     expect(await timelinePort.latestFor({ type: 'DEAL', id: 'not-an-id' })).toBeNull();
+  });
+
+  it('the system actor (CUSTOMER_ACTOR) is stored with no account id; hooks and readers see it', async () => {
+    const ticket = ref('TICKET', 'TCK-26-0000001-4 Refund');
+    const seen: Array<string | null> = [];
+    const hook: TimelineHook = async (stored) => void seen.push(stored.actorId);
+    const writer = timelinePort.writerFor(CUSTOMER_ACTOR, [hook]);
+    const saved = await inTransaction((session) =>
+      writer.add(entry(ticket, [], { kind: 'TICKET_CSAT_RECEIVED' }), { session }),
+    );
+    expect(saved).toMatchObject({ actorId: null, actorName: 'Customer' });
+    expect(seen).toEqual([null]);
+    const raw = await TimelineEntryModel.findById(saved.id).lean();
+    expect(raw?.actorId).toBeNull();
+    const page = await readTimeline(readerOf([ticket]).ctx, ticket, 10);
+    expect(page.items.map((i) => [i.kind, i.actorName])).toEqual([
+      ['TICKET_CSAT_RECEIVED', 'Customer'],
+    ]);
   });
 
   it('refuses unknown kinds, long summaries, more than 15 refs and nested meta', async () => {

@@ -2,12 +2,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createApp } from '../../../app.js';
 import { env } from '../../../core/config/env.js';
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE } from '../../../core/http/security.js';
-import { useTestApp } from '../../../test/harness.js';
+import { RELAXED_LIMITS, useTestApp } from '../../../test/harness.js';
 import { closedTicketWithToken } from './helpers.js';
 
 // /csat/:token as app.ts mounts it (DECISIONS 19): global rate limit, CSRF guard on POST, the
@@ -26,6 +28,13 @@ const post = (token: string, site = 'same-origin') =>
     .set('Origin', env.APP_ORIGIN)
     .set('Sec-Fetch-Site', site)
     .set('Content-Type', 'application/json');
+
+/** TICKET_CSAT_RECEIVED entries on the ticket, straight from the collection. */
+const entriesOf = (ticketId: string) =>
+  mongoose.connection
+    .collection('timeline_entries')
+    .find({ 'subject.id': new mongoose.Types.ObjectId(ticketId), kind: 'TICKET_CSAT_RECEIVED' })
+    .toArray();
 
 let output: string[] = [];
 beforeEach(() => {
@@ -60,6 +69,50 @@ describe('POST /csat/:token through app.ts', () => {
     expect(again.status).toBe(409);
     expect(again.body.errors[0].extensions.code).toBe('CSAT_ALREADY_SUBMITTED');
     expect(output.join('\n')).not.toContain(s.token);
+  });
+
+  it('writes TICKET_CSAT_RECEIVED as the system actor "Customer", no account id', async () => {
+    const s = await closed();
+    expect((await post(s.token).send({ score: 5 })).body).toEqual({ ok: true });
+    const entries = await entriesOf(s.ticket.id);
+    expect(entries).toMatchObject([
+      {
+        kind: 'TICKET_CSAT_RECEIVED',
+        actorId: null,
+        actorName: 'Customer',
+        summary: `CSAT 5 of 5 on ${s.ticket.ref}`,
+        meta: { ref: s.ticket.ref, score: 5 },
+      },
+    ]);
+  });
+
+  it('GraphQL submitCsat writes the same entry; a failing timeline write stores no answer', async () => {
+    const s = await closed();
+    const broken = await createApp({
+      limits: RELAXED_LIMITS,
+      logError: () => {},
+      timelineHooks: [
+        async () => {
+          throw new Error('hook down');
+        },
+      ],
+    });
+    const submit = (target: typeof broken, score: number) =>
+      request(target)
+        .post('/graphql')
+        .set(CLIENT_HEADER, CLIENT_HEADER_VALUE)
+        .send({ query: `mutation { submitCsat(token: "${s.token}", score: ${score}) }` });
+    const failed = await submit(broken, 1);
+    expect(failed.body.errors[0].extensions.code).toBe('INTERNAL_ERROR');
+    expect(await entriesOf(s.ticket.id)).toEqual([]);
+    const stored = await mongoose.connection
+      .collection('tickets')
+      .findOne({ _id: new mongoose.Types.ObjectId(s.ticket.id) });
+    expect(stored?.csat ?? null).toBeNull();
+    expect((await submit(app(), 3)).body).toEqual({ data: { submitCsat: true } });
+    expect((await entriesOf(s.ticket.id)).map((e) => [e.kind, e.actorName, e.actorId])).toEqual([
+      ['TICKET_CSAT_RECEIVED', 'Customer', null],
+    ]);
   });
 
   it('a POST without the client header is refused before the body is read', async () => {

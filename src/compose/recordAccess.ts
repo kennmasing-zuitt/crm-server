@@ -1,10 +1,11 @@
 import type { PortCaller, RequestContext } from '../core/graphql/context.js';
-import type {
-  RecordAccess,
-  RecordRef,
-  RecordRefInput,
-  RecordType,
-  TimelineWriter,
+import {
+  CUSTOMER_ACTOR,
+  type RecordAccess,
+  type RecordRef,
+  type RecordRefInput,
+  type RecordType,
+  type TimelineWriter,
 } from '../core/ports.js';
 import type { RecordProvider, TimelineHook } from '../core/providers.js';
 import { timelinePort } from '../mods/timeline/index.js';
@@ -54,4 +55,9 @@ export function timelineFor(
     add: (entry, options) => writer().add(entry, options),
     addMany: (entries, options) => writer().addMany(entries, options),
   };
+}
+
+/** ctx.customerTimeline: the system writer for public actions, as CUSTOMER_ACTOR. */
+export function customerTimelineFor(hooks: readonly TimelineHook[]): TimelineWriter {
+  return timelinePort.writerFor(CUSTOMER_ACTOR, hooks);
 }

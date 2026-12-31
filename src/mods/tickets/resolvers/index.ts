@@ -50,5 +50,5 @@ export const ticketsMutation: Pick<
   closeTicket: (_p, args, ctx) => closeTicket(ctx, parse(CloseArgs, args)),
   assignTicket: (_p, args, ctx) => assignTicket(ctx, parse(AssignArgs, args)),
   setRoutingPool: (_p, args) => setRoutingPool(parse(PoolArgs, args).agentIds),
-  submitCsat: (_p, args) => submitCsat(parse(SubmitCsatArgs, args)),
+  submitCsat: (_p, args, ctx) => submitCsat(parse(SubmitCsatArgs, args), ctx.customerTimeline),
 };

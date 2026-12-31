@@ -14,6 +14,8 @@ import { usersPort } from '../mods/users/index.js';
 import { modules as registry } from '../mods/index.js';
 import { PERMISSION_KEYS } from '../mods/roles/index.js';
 import { contextBuilder, type ContextDeps } from './context.js';
+import { customerTimelineFor } from './recordAccess.js';
+import { timelineHooks as defaultTimelineHooks } from './timelineHooks.js';
 import { sessionHooks } from './sessionHooks.js';
 
 export interface GraphOptions {
@@ -117,5 +119,7 @@ export function composeGraph(options: GraphOptions = {}) {
     search: options.search,
     timelineHooks: options.timelineHooks,
   });
-  return { typeDefs, resolvers, context, limiters, rules };
+  // The same system writer ctx.customerTimeline holds, for public routes that have no context.
+  const customerTimeline = customerTimelineFor(options.timelineHooks ?? defaultTimelineHooks);
+  return { typeDefs, resolvers, context, limiters, rules, customerTimeline };
 }

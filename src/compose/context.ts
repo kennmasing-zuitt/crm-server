@@ -15,7 +15,12 @@ import type { AuthPort } from '../mods/auth/index.js';
 import { searchPort, type SearchProviders } from '../mods/search/index.js';
 import { usersPort } from '../mods/users/index.js';
 import { toAuditRecord } from './auditSink.js';
-import { recordAccess, type RecordProviders, timelineFor } from './recordAccess.js';
+import {
+  customerTimelineFor,
+  recordAccess,
+  type RecordProviders,
+  timelineFor,
+} from './recordAccess.js';
 import { recordProviders } from './records.js';
 import { searchProviders } from './searchProviders.js';
 import { timelineHooks } from './timelineHooks.js';
@@ -34,6 +39,7 @@ export function contextBuilder(deps: ContextDeps) {
   const providers = deps.records ?? recordProviders;
   const searchers = deps.search ?? searchProviders;
   const hooks = deps.timelineHooks ?? timelineHooks;
+  const customerTimeline = customerTimelineFor(hooks);
   return async ({ req, res }: { req: Request; res: Response }): Promise<RequestContext> => {
     const identity = await deps.auth.resolveRequest(readSessionToken(req));
     let team: Promise<string[]> | undefined;
@@ -48,6 +54,7 @@ export function contextBuilder(deps: ContextDeps) {
         return team;
       },
       timeline: timelineFor(identity, hooks),
+      customerTimeline,
       // Replaced right below: recordAccess needs the finished ctx as its caller.
       records: null as unknown as RecordAccess,
       search: (q, types, first) => searchPort.fanOut(ctx, searchers, q, types, first),

@@ -1,5 +1,4 @@
 import { env } from '../../../core/config/env.js';
-import type { TimelineActor, TimelineWriter } from '../../../core/module.js';
 import { contactsPort, type ContactsPort } from '../../contacts/index.js';
 import { mailPort, type MailPort } from '../../mail/index.js';
 import { rolesPort } from '../../roles/index.js';
@@ -23,11 +22,6 @@ export interface TicketDeps {
    * method answers this yet (Requests for Staff 1): until then the ticket keeps input.companyId.
    */
   contactCompany: (contactId: string) => Promise<string | null>;
-  /**
-   * A timeline writer for a public (signed-out) action such as a CSAT answer. ctx.timeline needs a
-   * signed-in person and no port offers another writer yet (Requests for Staff 2): null until then.
-   */
-  publicTimeline: (actor: TimelineActor) => TimelineWriter | null;
   now: () => Date;
 }
 
@@ -38,6 +32,5 @@ export const ticketDeps: TicketDeps = {
   appOrigin: () => env.APP_ORIGIN,
   agentRoles: () => rolesPort.agentRoles(),
   contactCompany: async () => null,
-  publicTimeline: () => null,
   now: () => new Date(),
 };

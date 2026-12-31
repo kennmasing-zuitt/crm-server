@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 
 import type { RecordProvider } from '../../../core/module.js';
-import type { RecordRef, TimelineEntryInput } from '../../../core/ports.js';
+import type { RecordRef, TimelineEntryInput, TimelineWriter } from '../../../core/ports.js';
 import type { OutboundMessage } from '../../mail/index.js';
 import type { Scope } from '../../../core/module.js';
 import { makeCaller } from '../../../test/factories/callers.js';
@@ -105,7 +105,6 @@ export function fakeDeps(
     appOrigin: () => 'https://crm.test',
     agentRoles: () => ['SUPPORT_AGENT'],
     contactCompany: async () => null,
-    publicTimeline: () => null,
     now: () => clock.now,
     clock,
     ...overrides,
@@ -128,5 +127,13 @@ export async function closedTicketWithToken(closedAt: Date) {
   );
   await closeTicket(w.ctx, { id: t.id, expectedVersion: t.version }, deps);
   const message = w.captured.mail.at(-1)!;
-  return { ...w, deps, ticket: t, contactId, message, token: tokenIn(message.bodyText) };
+  // Stands in for ctx.customerTimeline: entries land in captured.entries.
+  const writer: TimelineWriter = {
+    add: async (entry) => {
+      w.captured.entries.push(entry);
+      return entry as never;
+    },
+    addMany: async () => 0,
+  };
+  return { ...w, deps, writer, ticket: t, contactId, message, token: tokenIn(message.bodyText) };
 }

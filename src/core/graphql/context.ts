@@ -65,6 +65,11 @@ export interface RequestContext {
   teamMemberIds: () => Promise<string[]>;
   /** The only way to write a timeline entry (inside the caller's transaction). */
   timeline: TimelineWriter;
+  /**
+   * The system writer for a public, signed-out action (CSAT answer): the actor is CUSTOMER_ACTOR
+   * ("Customer", no account id), whoever is signed in. Never use it for a signed-in action.
+   */
+  customerTimeline: TimelineWriter;
   /** Read checks and titles for any record type, through each module's port. */
   records: RecordAccess;
   /** search(q): every provider, each under its own read key and scope. */

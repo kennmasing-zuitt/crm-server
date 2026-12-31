@@ -56,16 +56,29 @@ export interface TimelineEntryInput {
   at?: Date;
 }
 
-/** Who did it: a snapshot written onto the entry. */
+/** Who did it (an account): a snapshot written onto the entry. */
 export interface TimelineActor {
   id: string;
   name: string;
 }
 
+/** The actor of a public, signed-out action: no account id, only a name. */
+export interface SystemActor {
+  id: null;
+  name: string;
+}
+
+/**
+ * The actor of a customer's own signed-out action (answering a CSAT survey): no account id, the
+ * name "Customer" (DECISIONS 19). Only ctx.customerTimeline writes as this actor.
+ */
+export const CUSTOMER_ACTOR: Readonly<SystemActor> = Object.freeze({ id: null, name: 'Customer' });
+
 /** A stored entry, as timeline hooks and readers receive it. */
 export interface TimelineEntry extends Required<Omit<TimelineEntryInput, 'meta'>> {
   id: string;
-  actorId: string;
+  /** Null when the system actor wrote it (CUSTOMER_ACTOR). */
+  actorId: string | null;
   actorName: string;
   meta: Readonly<Record<string, TimelineMetaValue>>;
 }

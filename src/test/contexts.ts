@@ -21,6 +21,7 @@ export function fakeContext(overrides: Partial<RequestContext> = {}) {
     scopes: new Map(),
     teamMemberIds: async () => [],
     timeline: { add: refuse, addMany: refuse },
+    customerTimeline: { add: refuse, addMany: refuse },
     records: { canRead: async () => false, describe: async () => [] },
     search: async () => [],
     audit: async (event) => {
