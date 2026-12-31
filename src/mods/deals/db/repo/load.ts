@@ -55,7 +55,7 @@ export async function updateVersioned(
   const row = await DealModel.findOneAndUpdate(
     { _id: new Types.ObjectId(id), version: expectedVersion, ...scope },
     { ...update, $inc: { version: 1 } },
-    { new: true, runValidators: true, session },
+    { returnDocument: 'after', runValidators: true, session },
   ).lean<DealRow>();
   if (row) return row;
   const current = await loadInScope(ctx, 'deals:write', id, session);
@@ -71,7 +71,7 @@ export async function updateLoaded(
   const next = await DealModel.findOneAndUpdate(
     { _id: row._id, version: row.version },
     { ...update, $inc: { version: 1 } },
-    { new: true, runValidators: true, session },
+    { returnDocument: 'after', runValidators: true, session },
   ).lean<DealRow>();
   // Another write landed between the read and this update, inside our transaction's window.
   if (!next) throw versionConflict(row.version + 1);
