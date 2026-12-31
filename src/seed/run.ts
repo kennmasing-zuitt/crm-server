@@ -2,7 +2,9 @@ import { appendFileSync, chmodSync, closeSync, openSync } from 'node:fs';
 
 import { env } from '../core/config/env.js';
 import { connectDb, disconnectDb } from '../core/db/connect.js';
+import { timelineHooks } from '../compose/timelineHooks.js';
 import { modules } from '../mods/index.js';
+import { timelinePort } from '../mods/timeline/index.js';
 import { usersPort } from '../mods/users/index.js';
 
 // npm run seed                  demo data from every module's seed.ts (never in production)
@@ -38,10 +40,22 @@ async function demo(): Promise<void> {
   if (!env.SEED_DEMO_PASSWORD) {
     throw new Error('Set SEED_DEMO_PASSWORD in .env (at least 12 characters).');
   }
+  if (!env.SEED_TOTP_ROOT) {
+    throw new Error('Set SEED_TOTP_ROOT in .env (at least 16 characters).');
+  }
   const secret = secretsWriter(env.SEED_SECRETS_FILE);
+  const ctx = {
+    demoPassword: env.SEED_DEMO_PASSWORD,
+    totpRoot: env.SEED_TOTP_ROOT,
+    now: new Date(),
+    log,
+    secret,
+    timelineAs: (actor: { id: string; name: string }) =>
+      timelinePort.writerFor(actor, timelineHooks),
+  };
   for (const mod of modules) {
     if (!mod.seed) continue;
-    await mod.seed({ demoPassword: env.SEED_DEMO_PASSWORD, log, secret });
+    await mod.seed(ctx);
     log(`seeded: ${mod.name}`);
   }
   log(`Authenticator URIs of new demo accounts: ${env.SEED_SECRETS_FILE} (mode 600)`);

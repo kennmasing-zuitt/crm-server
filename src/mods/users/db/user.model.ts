@@ -6,7 +6,7 @@ import { personNameSchema } from '../../../shared/db/personName.js';
 import { ROLE_KEYS } from '../../roles/index.js';
 
 export const ACCOUNT_STATUSES = ['ACTIVE', 'DISABLED'] as const;
-export const USER_LIMITS = { email: 254 } as const;
+export const USER_LIMITS = { email: 254, team: 40 } as const;
 
 const loginSchema = new Schema(
   { failedCount: { type: Number, default: 0 }, lockedUntil: Date, lastAt: Date },
@@ -47,6 +47,8 @@ export const userSchema = new Schema(
     roleKey: { type: String, enum: ROLE_KEYS, required: true, immutable: true },
     status: { type: String, enum: ACCOUNT_STATUSES, default: 'ACTIVE' },
     name: { type: personNameSchema, required: true },
+    /** Sales team (Sales Manager and Sales Rep only), e.g. "NCR". T scope = same team. */
+    team: { type: String, trim: true, minlength: 1, maxlength: USER_LIMITS.team },
     /** +1 ends every session of the user. */
     sessionEpoch: { type: Number, default: 0 },
     login: { type: loginSchema, default: () => ({}) },
@@ -59,6 +61,7 @@ export const userSchema = new Schema(
 
 userSchema.index({ email: 1 }, { unique: true });
 userSchema.index({ roleKey: 1, status: 1, 'name.family': 1 });
+userSchema.index({ team: 1, roleKey: 1 });
 
 // A projection that includes the whole `totp` sub-document would carry the sealed secrets along
 // (select: false cannot hide a child of an included parent). Narrow it to the safe fields; the

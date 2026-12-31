@@ -36,6 +36,8 @@ const schema = z.object({
   BOOTSTRAP_ADMIN_EMAIL: z.preprocess(blankAsUnset, z.email().optional()),
   /** Password of every demo account created by `npm run seed`. */
   SEED_DEMO_PASSWORD: z.preprocess(blankAsUnset, z.string().min(12).optional()),
+  /** Root of the deterministic demo TOTP secrets: base32(HMAC-SHA256(root, email))[0..32]. */
+  SEED_TOTP_ROOT: z.preprocess(blankAsUnset, z.string().min(16).optional()),
   /** File (mode 600, appended) that receives the demo otpauth URIs. Never printed to stdout. */
   SEED_SECRETS_FILE: z.preprocess(blankAsUnset, z.string().default('.seed-secrets.txt')),
   /** Number of reverse proxies in front of the server (0 = none), for the client IP. */

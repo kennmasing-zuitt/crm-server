@@ -71,6 +71,13 @@ export default tseslint.config(
     files: ['vitest.config.ts'],
     rules: { 'no-restricted-syntax': syntax(importSelectors, roleSelectors) },
   },
+  // The contract exporter loads three data-only source files (table.ts, codes.ts, kinds.ts) by
+  // path: they are data, not a code dependency of the script, so the computed import is allowed
+  // here and nowhere else.
+  {
+    files: ['scripts/export-contract.mjs'],
+    rules: { 'no-restricted-syntax': syntax(envSelectors, roleSelectors) },
+  },
   // Role logic lives here; the env rule stays on.
   {
     files: ['src/mods/roles/**'],

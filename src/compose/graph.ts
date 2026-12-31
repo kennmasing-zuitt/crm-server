@@ -10,7 +10,7 @@ import { type AuditPort, auditPort } from '../mods/audit/index.js';
 import { authPort } from '../mods/auth/index.js';
 import { modules as registry } from '../mods/index.js';
 import { PERMISSION_KEYS } from '../mods/roles/index.js';
-import { contextBuilder } from './context.js';
+import { contextBuilder, type ContextDeps } from './context.js';
 
 export interface GraphOptions {
   /** Default: the composed schema.graphql at the package root. Tests pass fixture SDL. */
@@ -21,6 +21,10 @@ export interface GraphOptions {
   /** Default: the audit module. Tests pass a failing sink to prove the guard fails closed. */
   audit?: Pick<AuditPort, 'insert'>;
   logError?: (error: unknown, ctx: RequestContext, field: string) => void;
+  /** Default: the frozen registries in src/compose. Tests pass fakes. */
+  records?: ContextDeps['records'];
+  search?: ContextDeps['search'];
+  timelineHooks?: ContextDeps['timelineHooks'];
 }
 
 // Schema-first: schema.graphql at the package root is the contract (built by `npm run gen`).
@@ -97,6 +101,12 @@ export function composeGraph(options: GraphOptions = {}) {
     Query: guarded.Query,
     ...(Object.keys(guarded.Mutation).length ? { Mutation: guarded.Mutation } : {}),
   };
-  const context = contextBuilder({ auth: authPort, audit: options.audit ?? auditPort });
+  const context = contextBuilder({
+    auth: authPort,
+    audit: options.audit ?? auditPort,
+    records: options.records,
+    search: options.search,
+    timelineHooks: options.timelineHooks,
+  });
   return { typeDefs, resolvers, context, limiters, rules };
 }

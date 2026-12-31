@@ -9,3 +9,4 @@ docs/
 *.md
 schema.graphql
 src/generated
+contract/

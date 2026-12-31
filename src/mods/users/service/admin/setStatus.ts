@@ -8,7 +8,7 @@ import type { SetAccountStatusInput } from '../../dto/users.zod.js';
 import { assertCanManage, assertNotSelf } from './authorize.js';
 import { getAccount, loadStored } from './load.js';
 
-const ADMIN_MANAGER_KEY = 'users:manage-super-admins';
+const ADMIN_MANAGER_KEY = 'users:manage-admins';
 /** Role keys that can manage Super Admin accounts: at least one such account must stay active. */
 const adminManagers = () =>
   ROLE_KEYS.filter((key) => rolesPort.permissionsFor(key).includes(ADMIN_MANAGER_KEY));

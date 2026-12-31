@@ -29,5 +29,6 @@ export async function resolveRequest(token: string | undefined): Promise<Request
     session,
     principal: toPrincipal(user),
     permissions: new Set(rolesPort.permissionsFor(user.roleKey)),
+    scopes: rolesPort.scopesFor(user.roleKey),
   };
 }

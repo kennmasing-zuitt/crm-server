@@ -3,25 +3,22 @@ import { AuditEventModel } from '../db/auditEvent.model.js';
 import type { AuditFilterData } from '../dto/audit.zod.js';
 import { toAuditEventDto, toRecord } from '../dto/event.map.js';
 
-/** The categories a Support Admin may read: sign-in and account events only. */
-export const SECURITY_CATEGORIES = ['AUTH', 'ACCOUNT'] as const;
+/** The categories a person's own activity page shows: sign-in and account events only. */
+export const OWN_CATEGORIES = ['AUTH', 'ACCOUNT'] as const;
 
 /**
  * Which events a read may return. Required on every read (no default), so a resolver cannot
- * forget it. SECURITY and ACCOUNT return sign-in and account rows only, whatever the filter asks
- * for (slice 0 adds the CRM data categories, which only ALL returns).
+ * forget it. ACCOUNT returns the person's own sign-in and account rows only, whatever the filter
+ * asks for; ALL (audit:read, Super Admin) returns every category.
  */
-export type AuditScope =
-  { kind: 'ALL' } | { kind: 'SECURITY' } | { kind: 'ACCOUNT'; userId: string };
+export type AuditScope = { kind: 'ALL' } | { kind: 'ACCOUNT'; userId: string };
 
 type Condition = Record<string, unknown>;
 
 function scopeCondition(scope: AuditScope): Condition {
   if (scope.kind === 'ALL') return {};
-  const security = { category: { $in: SECURITY_CATEGORIES } };
-  if (scope.kind === 'SECURITY') return security;
   return {
-    ...security,
+    category: { $in: OWN_CATEGORIES },
     $or: [{ actorId: scope.userId }, { targetType: 'USER', targetId: scope.userId }],
   };
 }

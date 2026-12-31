@@ -5,6 +5,7 @@ import { demoEmail, demoTotpSecret } from '../../../seed/demo.js';
 import { newClient, totpNow, useTestApp, wrongCode } from '../../../test/harness.js';
 import { usersModule } from '../../users/index.js';
 import { AUTH_STATE, ME, SIGN_IN, type StageData, VERIFY_TOTP } from './docs.js';
+import { fakeSeedContext } from '../../../test/contexts.js';
 
 // The seeded demo accounts, signed in through GraphQL exactly as the client does: email and
 // SEED_DEMO_PASSWORD, then the code an authenticator app shows for the derived secret.
@@ -15,11 +16,9 @@ const users = () => mongoose.connection.collection('users');
 
 beforeAll(async () => {
   const lines: string[] = [];
-  await usersModule.seed!({
-    demoPassword: DEMO_PASSWORD,
-    log: () => {},
-    secret: (l) => lines.push(l),
-  });
+  await usersModule.seed!(
+    fakeSeedContext({ demoPassword: DEMO_PASSWORD, secret: (l) => lines.push(l) }).ctx,
+  );
   expect(lines).toHaveLength(8);
 });
 

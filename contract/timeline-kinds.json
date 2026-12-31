@@ -1,0 +1,159 @@
+{
+  "kinds": [
+    {
+      "kind": "CONTACT_CREATED",
+      "subject": "CONTACT",
+      "activity": false
+    },
+    {
+      "kind": "CONTACT_UPDATED",
+      "subject": "CONTACT",
+      "activity": false
+    },
+    {
+      "kind": "CONTACT_COMPANY_CHANGED",
+      "subject": "CONTACT",
+      "activity": false
+    },
+    {
+      "kind": "CONTACT_ARCHIVED",
+      "subject": "CONTACT",
+      "activity": false
+    },
+    {
+      "kind": "COMPANY_CREATED",
+      "subject": "COMPANY",
+      "activity": false
+    },
+    {
+      "kind": "COMPANY_UPDATED",
+      "subject": "COMPANY",
+      "activity": false
+    },
+    {
+      "kind": "COMPANY_ARCHIVED",
+      "subject": "COMPANY",
+      "activity": false
+    },
+    {
+      "kind": "DEAL_CREATED",
+      "subject": "DEAL",
+      "activity": false
+    },
+    {
+      "kind": "DEAL_UPDATED",
+      "subject": "DEAL",
+      "activity": false
+    },
+    {
+      "kind": "DEAL_STAGE_CHANGED",
+      "subject": "DEAL",
+      "activity": false
+    },
+    {
+      "kind": "DEAL_WON",
+      "subject": "DEAL",
+      "activity": false
+    },
+    {
+      "kind": "DEAL_LOST",
+      "subject": "DEAL",
+      "activity": false
+    },
+    {
+      "kind": "DEAL_REASSIGNED",
+      "subject": "DEAL",
+      "activity": false
+    },
+    {
+      "kind": "DEAL_FOLLOW_UP_SET",
+      "subject": "DEAL",
+      "activity": false
+    },
+    {
+      "kind": "DEAL_FOLLOW_UP_CLEARED",
+      "subject": "DEAL",
+      "activity": false
+    },
+    {
+      "kind": "EMAIL_LOGGED",
+      "subject": "ACTIVITY",
+      "activity": true
+    },
+    {
+      "kind": "CALL_LOGGED",
+      "subject": "ACTIVITY",
+      "activity": true
+    },
+    {
+      "kind": "MEETING_LOGGED",
+      "subject": "ACTIVITY",
+      "activity": true
+    },
+    {
+      "kind": "NOTE_LOGGED",
+      "subject": "ACTIVITY",
+      "activity": true
+    },
+    {
+      "kind": "TASK_CREATED",
+      "subject": "ACTIVITY",
+      "activity": false
+    },
+    {
+      "kind": "TASK_COMPLETED",
+      "subject": "ACTIVITY",
+      "activity": true
+    },
+    {
+      "kind": "ACTIVITY_UPDATED",
+      "subject": "ACTIVITY",
+      "activity": false
+    },
+    {
+      "kind": "TICKET_OPENED",
+      "subject": "TICKET",
+      "activity": false
+    },
+    {
+      "kind": "TICKET_REPLIED",
+      "subject": "TICKET",
+      "activity": true
+    },
+    {
+      "kind": "TICKET_NOTE_ADDED",
+      "subject": "TICKET",
+      "activity": false
+    },
+    {
+      "kind": "TICKET_ASSIGNED",
+      "subject": "TICKET",
+      "activity": false
+    },
+    {
+      "kind": "TICKET_STATUS_CHANGED",
+      "subject": "TICKET",
+      "activity": false
+    },
+    {
+      "kind": "TICKET_CLOSED",
+      "subject": "TICKET",
+      "activity": false
+    },
+    {
+      "kind": "TICKET_CSAT_RECEIVED",
+      "subject": "TICKET",
+      "activity": false
+    },
+    {
+      "kind": "CAMPAIGN_SENT",
+      "subject": "CAMPAIGN",
+      "activity": false
+    },
+    {
+      "kind": "SEGMENT_CREATED",
+      "subject": "SEGMENT",
+      "activity": false
+    }
+  ]
+}

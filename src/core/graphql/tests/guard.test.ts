@@ -22,6 +22,7 @@ function ctxOf(overrides: Partial<RequestContext> & { stage?: SessionStage } = {
     email: 'sales-rep@crm.local',
     roleKey: 'SALES_REP',
     name: { given: 'Antonio', family: 'Bautista' },
+    team: 'NCR',
     lastSignInAt: null,
   };
   const ctx: RequestContext = {
@@ -31,6 +32,11 @@ function ctxOf(overrides: Partial<RequestContext> & { stage?: SessionStage } = {
     session: stage ? { id: 's1', userId: person.id, stage } : null,
     principal: stage === 'FULL' ? person : null,
     permissions: new Set<string>(),
+    scopes: new Map(),
+    teamMemberIds: async () => [],
+    timeline: { add: async () => Promise.reject(new Error('no')), addMany: async () => 0 },
+    records: { canRead: async () => false, describe: async () => [] },
+    search: async () => [],
     audit: async (event) => {
       events.push(event);
     },

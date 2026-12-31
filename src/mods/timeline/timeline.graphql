@@ -1,0 +1,29 @@
+"One flat meta value of a timeline entry: ids, field names and enum values only"
+type TimelineMeta {
+  key: String!
+  value: String
+}
+"One action, shown once on the timeline of every record it links"
+type TimelineEntry {
+  id: ID!
+  at: DateTime!
+  "A TimelineKind: contract/timeline-kinds.json"
+  kind: String!
+  actorName: String!
+  "Null when the caller cannot read the subject record"
+  subject: RecordRef
+  "Linked records the caller can read (titles are snapshots)"
+  refs: [RecordRef!]!
+  summary: String!
+  meta: [TimelineMeta!]!
+}
+type TimelinePage {
+  items: [TimelineEntry!]!
+  "Pass back as cursor for the next page; null on the last page"
+  nextCursor: String
+}
+extend type Query {
+  "Newest first, 30 per page by default, first 1-50. A record outside the caller's scope is NOT_FOUND."
+  timeline(ref: RecordRefInput!, cursor: String, first: Int = 30): TimelinePage!
+    @auth(requires: "session:full")
+}

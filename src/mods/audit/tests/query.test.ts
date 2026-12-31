@@ -12,7 +12,6 @@ import {
   type EventData,
   oid,
   type PageData,
-  SECURITY,
   seedWorld,
   type World,
 } from './helpers.js';
@@ -20,12 +19,10 @@ import {
 const { app } = useTestApp();
 let world: World;
 let superAdmin: SignedIn;
-let support: SignedIn;
 
 beforeAll(async () => {
   world = await seedWorld();
   superAdmin = await signedInAs(app(), 'SUPER_ADMIN');
-  support = await signedInAs(app(), 'SUPPORT_ADMIN');
 });
 
 const names = (ids: string[]) =>
@@ -35,18 +32,12 @@ async function all(filter: Record<string, unknown> = {}, paging: Record<string, 
   if (!res.data) throw new Error(JSON.stringify(res.errors));
   return res.data.auditEvents;
 }
-async function security(filter: Record<string, unknown> = {}) {
-  const res = await support.client.gql<{ securityAuditEvents: PageData }>(SECURITY, { filter });
-  if (!res.data) throw new Error(JSON.stringify(res.errors));
-  return res.data.securityAuditEvents;
-}
 const seeded = (page: PageData) =>
   names(page.items.map((e) => e.id).filter((id) => names([id])[0] !== id));
 
 describe('audit permission matrix', () => {
   const FIELDS: { name: string; doc: string; key: PermissionKey | null }[] = [
     { name: 'auditEvents', doc: AUDIT, key: 'audit:read' },
-    { name: 'securityAuditEvents', doc: SECURITY, key: 'audit:read-security' },
     { name: 'myAccountActivity', doc: ACTIVITY, key: null },
   ];
   for (const field of FIELDS) {
@@ -60,11 +51,10 @@ describe('audit permission matrix', () => {
       expect((await newClient(app()).gql(field.doc)).code).toBe('UNAUTHENTICATED');
     });
   }
-  it('only the Super Admin reads everything; the Support Admin reads the security scope', () => {
+  it('only the Super Admin reads the audit log (plan C section 4 audit:read)', () => {
     const holders = (key: PermissionKey) =>
       ROLE_KEYS.filter((roleKey) => rolesPort.permissionsFor(roleKey).includes(key));
     expect(holders('audit:read')).toEqual(['SUPER_ADMIN']);
-    expect(holders('audit:read-security')).toEqual(['SUPER_ADMIN', 'SUPPORT_ADMIN']);
   });
 });
 
@@ -96,7 +86,7 @@ describe('auditEvents', () => {
       targetLabel: 'Carmela Villanueva',
       ip: '100.64.0.12',
     });
-    expect(JSON.stringify(page)).not.toContain('Mozilla');
+    for (const event of page.items) expect(event).not.toHaveProperty('userAgent');
     const stranger = page.items.find((e) => e.id === world.ids.stranger);
     expect(stranger).toMatchObject({ actorId: null, actorName: null, actorRoleLabel: null });
   });
@@ -151,16 +141,6 @@ describe('auditEvents', () => {
     expect((await all({ to: at(7) }, { pageSize: 1 })).items).toHaveLength(1);
     expect((await all({ to: at(7) }, { pageSize: 100 })).items).toHaveLength(8);
     expect((await all({ action: 'a'.repeat(60) })).total).toBe(0);
-  });
-});
-
-describe('securityAuditEvents', () => {
-  it('returns AUTH and ACCOUNT rows (every category there is until slice 0 adds data ones)', async () => {
-    const page = await security({ to: at(7) });
-    expect(page.total).toBe(8);
-    for (const event of page.items) expect(['AUTH', 'ACCOUNT']).toContain(event.category);
-    const narrowed = await security({ category: 'ACCOUNT', actorId: String(world.admin) });
-    expect(seeded(narrowed)).toEqual(['unlock', 'view', 'denied', 'reset']);
   });
 });
 
