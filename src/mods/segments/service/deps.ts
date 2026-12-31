@@ -2,13 +2,16 @@ import type { Types } from 'mongoose';
 
 import type { Segment } from '../../../generated/graphql.js';
 import { contactsPort, type ContactsPort } from '../../contacts/index.js';
-import { usersPort, type UsersPort } from '../../users/index.js';
 import type { Condition, Rule } from './compile.js';
 
 /** What segments needs from other modules; services take `deps = segmentDeps`, tests pass fakes. */
 export interface SegmentDeps {
   contacts: Pick<ContactsPort, 'segmentQuery' | 'companyIdsWhere' | 'describe'>;
-  users: Pick<UsersPort, 'refsOf'>;
+  /**
+   * Owner names (UserRef). Segments may not import users yet (.dependency-cruiser.cjs ALLOWED;
+   * Requests for Staff 3): until the edge exists every owner shows as "Unknown user" by id.
+   */
+  users: { refsOf: (ids: readonly string[]) => Promise<Array<{ id: string; name: string }>> };
   /**
    * True while a campaign references the segment (SEGMENT_IN_USE). Campaigns may import segments
    * but not the reverse, so campaigns registers this through useSegmentUsage at load. Until it
@@ -20,7 +23,7 @@ export interface SegmentDeps {
 
 export const segmentDeps: SegmentDeps = {
   contacts: contactsPort,
-  users: usersPort,
+  users: { refsOf: async () => [] },
   inUse: async () => true,
   now: () => new Date(),
 };
