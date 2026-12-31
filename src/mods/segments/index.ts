@@ -1,27 +1,24 @@
-import { type AppModule, stubs } from '../../core/module.js';
-import type { SegmentsPort } from './segments.port.js';
+import type { AppModule } from '../../core/module.js';
+import { segmentsMutation, segmentsQuery } from './resolvers/index.js';
 import { seed } from './seed.js';
+import { canRead, describe } from './service/port.js';
+import { evaluate } from './service/read.js';
+import type { SegmentsPort } from './segments.port.js';
 
 export type { SegmentEvaluation, SegmentsPort } from './segments.port.js';
 export { GROUP_OPS, SEGMENT_FIELDS, SEGMENT_LIMITS, SEGMENT_OPS } from './db/segment.model.js';
+export { useSegmentUsage } from './service/deps.js';
 
-/**
- * Slice 0 stub: answers the "none" case documented on every SegmentsPort method. Wave 4
- * replaces it with the real implementation (service/port.ts) behind the same export.
- */
+/** The real SegmentsPort (plan C section 1, DECISIONS 16). */
 export const segmentsPort: SegmentsPort = {
-  canRead: async () => false,
-  describe: async () => [],
-  evaluate: async () => null,
+  canRead,
+  describe,
+  evaluate: (segmentId, options) => evaluate(segmentId, options),
 };
 
-// Every root field answers NOT_IMPLEMENTED until wave 4 fills it in (boot needs a resolver each).
 export const segmentsModule: AppModule = {
   name: 'segments',
   permissions: ['segments:read', 'segments:write'],
-  resolvers: {
-    Query: stubs(['segments', 'segment', 'previewSegment']),
-    Mutation: stubs(['createSegment', 'updateSegment', 'deleteSegment']),
-  },
+  resolvers: { Query: segmentsQuery, Mutation: segmentsMutation },
   seed,
 };
