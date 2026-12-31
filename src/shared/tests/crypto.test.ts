@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { hashPassword, needsRehash, verifyPassword } from '../crypto/password.js';
 import { open, seal, SecretBoxError } from '../crypto/secretBox.js';
 import { EFF_SHORT_WORDS } from '../crypto/data/effShortWords.js';
-import { newTempPassword, tempPasswordExpiry } from '../crypto/tempPassword.js';
+import {
+  newTempPassword,
+  TEMP_PASSWORD_WORDLIST,
+  tempPasswordExpiry,
+} from '../crypto/tempPassword.js';
 import { hashToken, newToken } from '../crypto/token.js';
 import { currentStep, matchTotp, newTotpSecret, totpAt, totpUri } from '../crypto/totp.js';
 
@@ -76,13 +80,18 @@ describe('tokens and temporary passwords', () => {
     expect(hashToken(token)).toBe(hashToken(token));
   });
 
-  it('temporary password: five words from the 1296-word EFF short list, valid 72 hours', () => {
+  it('temporary password: five words from the EFF short list minus yo-yo, valid 72 hours', () => {
     expect(new Set(EFF_SHORT_WORDS).size).toBe(1296);
+    expect(TEMP_PASSWORD_WORDLIST).toHaveLength(1295);
+    expect(TEMP_PASSWORD_WORDLIST.some((word) => word.includes('-'))).toBe(false);
     const value = newTempPassword();
-    const words = value.split('-');
-    expect(words).toHaveLength(5);
-    expect(words.every((word) => EFF_SHORT_WORDS.includes(word))).toBe(true);
     expect(newTempPassword()).not.toBe(value);
+    // Many draws, so a word holding the separator ("yo-yo", 5 in 1296 per draw) cannot slip through.
+    for (let i = 0; i < 2000; i += 1) {
+      const words = newTempPassword().split('-');
+      expect(words).toHaveLength(5);
+      expect(words.every((word) => TEMP_PASSWORD_WORDLIST.includes(word))).toBe(true);
+    }
     const now = new Date('2026-12-24T00:00:00.000Z');
     expect(tempPasswordExpiry(now).toISOString()).toBe('2026-12-27T00:00:00.000Z');
   });
