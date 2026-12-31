@@ -1,6 +1,16 @@
-import { type AppModule, stubs } from '../../core/module.js';
-import type { TicketsPort } from './tickets.port.js';
+import type { AppModule } from '../../core/module.js';
+import { ticketsMutation, ticketsQuery } from './resolvers/index.js';
 import { seed } from './seed.js';
+import {
+  breachingFor,
+  canRead,
+  describe,
+  messagesFor,
+  onTimeline,
+  search,
+  stats,
+} from './service/port.js';
+import type { TicketsPort } from './tickets.port.js';
 
 export type { TicketDateRange, TicketStats, TicketsPort } from './tickets.port.js';
 export {
@@ -11,36 +21,22 @@ export {
   TICKET_PRIORITIES,
   TICKET_STATUSES,
 } from './db/ticket.model.js';
+export { csatRouter } from './http/csatRouter.js';
 
-/**
- * Slice 0 stub: answers the "none" case documented on every TicketsPort method. Wave 4
- * replaces it with the real implementation (service/port.ts) behind the same export.
- */
+/** The real TicketsPort (plan C section 1): each method answers its documented "none" case. */
 export const ticketsPort: TicketsPort = {
-  canRead: async () => false,
-  describe: async () => [],
-  search: async () => [],
-  breachingFor: async () => [],
-  messagesFor: async () => [],
-  stats: async () => ({ opened: 0, slaDue: 0, slaMet: 0, csatCount: 0, csatSum: 0 }),
-  onTimeline: async () => {},
+  canRead,
+  describe,
+  search,
+  breachingFor: (ctx, limit) => breachingFor(ctx, limit),
+  messagesFor,
+  stats: (range) => stats(range),
+  onTimeline,
 };
 
-// Every root field answers NOT_IMPLEMENTED until wave 4 fills it in (boot needs a resolver each).
 export const ticketsModule: AppModule = {
   name: 'tickets',
   permissions: ['tickets:read', 'tickets:write', 'tickets:assign', 'tickets:configure'],
-  resolvers: {
-    Query: stubs(['tickets', 'ticket', 'ticketRouting', 'csatRequest']),
-    Mutation: stubs([
-      'openTicket',
-      'replyToTicket',
-      'setTicketStatus',
-      'closeTicket',
-      'assignTicket',
-      'setRoutingPool',
-      'submitCsat',
-    ]),
-  },
+  resolvers: { Query: ticketsQuery, Mutation: ticketsMutation },
   seed,
 };
