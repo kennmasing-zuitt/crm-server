@@ -1,0 +1,4 @@
+title = "CRM gitleaks config"
+
+[extend]
+useDefault = true

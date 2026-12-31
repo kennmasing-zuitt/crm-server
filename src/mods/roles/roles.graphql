@@ -1,0 +1,23 @@
+enum RoleKey {
+  SUPER_ADMIN
+  REGULAR_ADMIN
+  SUPPORT_ADMIN
+  SALES_MANAGER
+  SALES_REP
+  MARKETING
+  SUPPORT_AGENT
+  VIEWER
+}
+enum RoleKind {
+  ADMIN
+  USER
+}
+type RoleInfo {
+  key: RoleKey!
+  label: String!
+  kind: RoleKind!
+  permissions: [String!]!
+}
+extend type Query {
+  roleCatalog: [RoleInfo!]! @auth(requires: "users:read")
+}

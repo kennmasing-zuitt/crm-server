@@ -1,0 +1,30 @@
+"requires: 'public' | 'stage:<SessionStage>' | 'session:any' | 'session:full' | a permission key"
+directive @auth(requires: String!) on FIELD_DEFINITION
+"Guard writes one audit event per call: '<module>.<verb>'"
+directive @audit(action: String!) on FIELD_DEFINITION
+directive @limit(bucket: LimitBucket!) on FIELD_DEFINITION
+enum LimitBucket {
+  AUTH
+  SENSITIVE
+}
+"ISO-8601 instant, UTC"
+scalar DateTime
+"Calendar date YYYY-MM-DD"
+scalar Date
+type PersonName {
+  given: String!
+  middle: String
+  family: String!
+  suffix: String
+  display: String!
+}
+input PersonNameInput {
+  given: String!
+  middle: String
+  family: String!
+  suffix: String
+}
+type Query {
+  health: String! @auth(requires: "public")
+}
+type Mutation

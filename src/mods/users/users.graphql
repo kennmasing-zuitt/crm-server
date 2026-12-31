@@ -1,0 +1,71 @@
+enum AccountStatus {
+  ACTIVE
+  DISABLED
+}
+type Account {
+  id: ID!
+  email: String!
+  name: PersonName!
+  roleKey: RoleKey!
+  roleLabel: String!
+  status: AccountStatus!
+  totpEnrolled: Boolean!
+  mustChangePassword: Boolean!
+  lockedUntil: DateTime
+  lastSignInAt: DateTime
+  createdAt: DateTime!
+}
+type AccountPage {
+  items: [Account!]!
+  total: Int!
+  page: Int!
+  pageSize: Int!
+}
+type TemporaryPassword {
+  value: String!
+  expiresAt: DateTime!
+} # shown once
+type CreateAccountResult {
+  account: Account!
+  temporaryPassword: TemporaryPassword!
+}
+input AccountFilter {
+  search: String
+  roleKey: RoleKey
+  status: AccountStatus
+}
+input CreateAccountInput {
+  email: String!
+  name: PersonNameInput!
+  roleKey: RoleKey!
+}
+input UpdateAccountInput {
+  email: String
+  name: PersonNameInput
+}
+extend type Query {
+  accounts(filter: AccountFilter, page: Int = 1, pageSize: Int = 20): AccountPage!
+    @auth(requires: "users:read")
+  account(id: ID!): Account! @auth(requires: "users:read") @audit(action: "users.view")
+}
+extend type Mutation {
+  "A Super Admin account needs users:manage-super-admins (checked in the service)."
+  createAccount(input: CreateAccountInput!): CreateAccountResult!
+    @auth(requires: "users:manage")
+    @audit(action: "users.create")
+  updateAccount(id: ID!, input: UpdateAccountInput!): Account!
+    @auth(requires: "users:manage")
+    @audit(action: "users.update")
+  setAccountStatus(id: ID!, status: AccountStatus!, reason: String!): Account!
+    @auth(requires: "users:manage")
+    @audit(action: "users.set-status")
+  issueTemporaryPassword(id: ID!): TemporaryPassword!
+    @auth(requires: "users:manage")
+    @audit(action: "users.temp-password")
+    @limit(bucket: SENSITIVE)
+  unlockAccount(id: ID!): Account! @auth(requires: "users:unlock") @audit(action: "users.unlock")
+  resetAuthenticator(id: ID!, reason: String!): Account!
+    @auth(requires: "users:reset-totp")
+    @audit(action: "users.reset-totp")
+    @limit(bucket: SENSITIVE)
+}

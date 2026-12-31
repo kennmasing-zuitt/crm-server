@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+.git
+.github
+.verify
+.env
+.env.*
+src/generated
+schema.graphql
+*.tsbuildinfo

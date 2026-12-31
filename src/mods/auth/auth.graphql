@@ -1,0 +1,53 @@
+enum SessionStage {
+  PASSWORD_CHANGE
+  TOTP_ENROLMENT
+  TOTP_CHALLENGE
+  FULL
+}
+"The signed-in person."
+type Me {
+  id: ID!
+  email: String!
+  name: PersonName!
+  roleKey: RoleKey!
+  roleLabel: String!
+  permissions: [String!]!
+  lastSignInAt: DateTime
+}
+type AuthState {
+  stage: SessionStage
+  me: Me
+} # stage null = signed out; me only when FULL
+type TotpEnrolment {
+  qrDataUrl: String!
+  otpauthUrl: String!
+  secret: String!
+}
+input SignInInput {
+  email: String!
+  password: String!
+}
+input ChangePasswordInput {
+  currentPassword: String!
+  newPassword: String!
+}
+extend type Query {
+  authState: AuthState! @auth(requires: "public")
+  me: Me! @auth(requires: "session:full")
+}
+extend type Mutation {
+  signIn(input: SignInInput!): AuthState! @auth(requires: "public") @limit(bucket: AUTH)
+  setNewPassword(newPassword: String!): AuthState!
+    @auth(requires: "stage:PASSWORD_CHANGE")
+    @limit(bucket: AUTH)
+  beginTotpEnrolment: TotpEnrolment! @auth(requires: "stage:TOTP_ENROLMENT") @limit(bucket: AUTH)
+  confirmTotpEnrolment(code: String!): AuthState!
+    @auth(requires: "stage:TOTP_ENROLMENT")
+    @limit(bucket: AUTH)
+  verifyTotp(code: String!): AuthState! @auth(requires: "stage:TOTP_CHALLENGE") @limit(bucket: AUTH)
+  changePassword(input: ChangePasswordInput!): Boolean!
+    @auth(requires: "session:full")
+    @limit(bucket: SENSITIVE)
+  signOut: Boolean! @auth(requires: "session:any")
+  signOutEverywhere: Boolean! @auth(requires: "session:full")
+}

@@ -1,0 +1,57 @@
+import type { PersonNameData } from '../../core/graphql/context.js';
+import type { TemporaryPassword } from '../../generated/graphql.js';
+import type { RoleKey } from '../roles/index.js';
+
+/** An account as sign-in and the request context need it. Never carries a hash or a secret. */
+export interface AuthUser {
+  id: string;
+  email: string;
+  roleKey: RoleKey;
+  status: 'ACTIVE' | 'DISABLED';
+  name: PersonNameData;
+  sessionEpoch: number;
+  mustChangePassword: boolean;
+  totpEnrolled: boolean;
+  lastSignInAt: Date | null;
+}
+
+export interface TotpEnrolmentSecret {
+  /** Base32, for manual entry. Returned once, never stored in the clear. */
+  secret: string;
+  otpauthUrl: string;
+}
+
+/** What other modules may ask of users. Frozen in slice 0; a change is a Staff PR. */
+export interface UsersPort {
+  getAuthUser(id: string): Promise<AuthUser | null>;
+
+  /**
+   * Checks email + password with lockout (5 wrong in a row locks for 15 minutes). Throws
+   * INVALID_CREDENTIALS (unknown email and wrong password alike), ACCOUNT_LOCKED,
+   * ACCOUNT_DISABLED or TEMP_PASSWORD_EXPIRED.
+   */
+  verifyCredentials(email: string, password: string): Promise<AuthUser>;
+  /** Password check for an already signed-in user (change password). No lockout. */
+  checkPassword(userId: string, password: string): Promise<boolean>;
+  /** Stores a new permanent password, clears the temporary flag, ends every session (epoch + 1). */
+  setPassword(userId: string, newPassword: string): Promise<AuthUser>;
+
+  /** Stores a sealed pending secret (valid 15 minutes) and returns it for the QR code. */
+  beginTotpEnrolment(userId: string): Promise<TotpEnrolmentSecret>;
+  /** Verifies one code against the pending secret and activates it. Throws like consumeTotp. */
+  confirmTotpEnrolment(userId: string, code: string): Promise<void>;
+  /**
+   * Accepts a code at most once: the matched 30 s step must be newer than the last accepted one,
+   * so a code seen once (shoulder-surfed, replayed) cannot sign in again. Throws
+   * INVALID_TOTP_CODE, or TOTP_LOCKED after 5 wrong codes in a row (15 minutes).
+   */
+  consumeTotp(userId: string, code: string): Promise<void>;
+
+  /** Ends every session of the user ("sign out everywhere"). */
+  bumpSessionEpoch(userId: string): Promise<void>;
+  recordSignIn(userId: string): Promise<void>;
+  /** Creates the first Super Admin when none exists; null when one already does. */
+  bootstrapSuperAdmin(email: string): Promise<TemporaryPassword | null>;
+  /** Creates another Super Admin (operator script only). Throws EMAIL_TAKEN for a used email. */
+  createSuperAdmin(email: string, name: PersonNameData): Promise<TemporaryPassword>;
+}

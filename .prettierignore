@@ -1,0 +1,11 @@
+node_modules
+dist
+.next
+coverage
+package-lock.json
+CHANGELOG.md
+next-env.d.ts
+docs/
+*.md
+schema.graphql
+src/generated

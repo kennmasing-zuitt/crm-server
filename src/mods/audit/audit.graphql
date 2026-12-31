@@ -1,0 +1,45 @@
+enum AuditCategory {
+  AUTH
+  ACCOUNT
+}
+enum AuditOutcome {
+  SUCCESS
+  DENIED
+  FAILURE
+}
+type AuditEvent {
+  id: ID!
+  at: DateTime!
+  category: AuditCategory!
+  action: String!
+  outcome: AuditOutcome!
+  actorId: ID
+  actorName: String
+  actorRoleLabel: String
+  targetType: String
+  targetId: ID
+  targetLabel: String
+  ip: String
+}
+type AuditEventPage {
+  items: [AuditEvent!]!
+  total: Int!
+  page: Int!
+  pageSize: Int!
+}
+input AuditFilter {
+  from: DateTime
+  to: DateTime
+  category: AuditCategory
+  action: String
+  actorId: ID
+  outcome: AuditOutcome
+}
+extend type Query {
+  auditEvents(filter: AuditFilter, page: Int = 1, pageSize: Int = 50): AuditEventPage!
+    @auth(requires: "audit:read")
+  securityAuditEvents(filter: AuditFilter, page: Int = 1, pageSize: Int = 50): AuditEventPage!
+    @auth(requires: "audit:read-security")
+  myAccountActivity(page: Int = 1, pageSize: Int = 20): AuditEventPage!
+    @auth(requires: "session:full")
+}
