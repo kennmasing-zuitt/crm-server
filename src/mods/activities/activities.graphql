@@ -38,10 +38,10 @@ type Activity {
   "TASK only; null while open."
   doneAt: DateTime
   "TASK only."
-  assignee: UserRef
+  assignee: AccountOption
   links: ActivityLinks!
   "Who logged it."
-  owner: UserRef!
+  owner: AccountOption!
   version: Int!
   createdAt: DateTime!
   updatedAt: DateTime!

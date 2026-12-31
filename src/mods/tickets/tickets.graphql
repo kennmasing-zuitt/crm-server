@@ -46,7 +46,7 @@ type Ticket {
   priority: TicketPriority!
   status: TicketStatus!
   "Null while unassigned (empty pool, or every pool agent disabled)."
-  assignee: UserRef
+  assignee: AccountOption
   firstResponseDueAt: DateTime!
   firstRespondedAt: DateTime
   slaState: SlaState!
@@ -80,7 +80,7 @@ type TicketPage {
 }
 type TicketRouting {
   "Round-robin pool, in order."
-  agents: [UserRef!]!
+  agents: [AccountOption!]!
 }
 "What the public CSAT page shows for a valid token."
 type CsatRequest {

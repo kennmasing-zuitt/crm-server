@@ -32,7 +32,7 @@ type Company {
   province: String
   "E.164"
   phone: String
-  owner: UserRef!
+  owner: AccountOption!
   lastActivityAt: DateTime
   archived: Boolean!
   version: Int!

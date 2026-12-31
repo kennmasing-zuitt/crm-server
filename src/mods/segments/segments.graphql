@@ -55,7 +55,7 @@ type Segment {
   id: ID!
   name: String!
   rule: SegmentRule!
-  owner: UserRef!
+  owner: AccountOption!
   "Contact count at the last evaluation."
   lastCount: Int
   lastEvaluatedAt: DateTime

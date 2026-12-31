@@ -32,7 +32,7 @@ type Contact {
   companyId: ID
   "Null when there is no company or the caller may not read it."
   company: RecordRef
-  owner: UserRef!
+  owner: AccountOption!
   lifecycle: Lifecycle!
   source: ContactSource
   birthDate: Date
