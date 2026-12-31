@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { useTestApp } from '../../../test/harness.js';
 import { gqlAs, signedInAs } from '../../../test/session.js';
 import { addDays, manilaDate } from '../../../shared/time/manila.js';
-import { UserModel } from '../../users/db/user.model.js';
+import { makeUser } from '../../../test/factories/users.js';
 import { DealModel } from '../db/deal.model.js';
 import {
   appOptions,
@@ -161,9 +161,11 @@ describe('reassignDeal', () => {
       ownerId: cebu.user.id,
     });
     expect(res.data!.reassignDeal.owner.id).toBe(cebu.user.id);
-    const disabled = await salesPerson(app(), 'SALES_REP');
-    await UserModel.updateOne({ _id: disabled.user.id }, { status: 'DISABLED' });
-    expect((await gqlAs(admin, REASSIGN, { id: deal.id, ownerId: disabled.user.id })).code).toBe(
+    const disabled = await makeUser({
+      roleKey: 'SALES_REP',
+      fields: { team: 'NCR', status: 'DISABLED' },
+    });
+    expect((await gqlAs(admin, REASSIGN, { id: deal.id, ownerId: disabled.id })).code).toBe(
       'OWNER_NOT_ELIGIBLE',
     );
     expect((await gqlAs(admin, REASSIGN, { id: deal.id, ownerId: admin.user.id })).code).toBe(

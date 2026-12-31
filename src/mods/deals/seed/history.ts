@@ -4,8 +4,9 @@ import type { PortCaller, RecordAccess, TimelineWriter } from '../../../core/mod
 import { companiesPort } from '../../companies/index.js';
 import { contactsPort } from '../../contacts/index.js';
 import type { UserSummary } from '../../users/index.js';
+import { formatPesos } from '../../../shared/money.js';
 import type { DealRow } from '../dto/deal.map.js';
-import { STAGE_LABEL } from '../service/history.js';
+import { LOST_REASON_LABEL, STAGE_LABEL } from '../service/history.js';
 import { timelineRefs } from '../service/links.js';
 import type { SeedDeal } from './resolve.js';
 
@@ -66,12 +67,16 @@ export async function seedHistory(
   const { subject, refs } = await timelineRefs(records, row);
   const add = (kind: string, at: Date, summary: string, meta: Record<string, string | null>) =>
     writer.add({ kind, subject, refs, summary, meta, at }, { session });
-  await add('DEAL_CREATED', row.createdAt, 'Created in Lead', { stage: 'LEAD' });
+  const pesos = formatPesos(row.amount);
+  await add('DEAL_CREATED', row.createdAt, `Created in Lead at ${pesos}`, { stage: 'LEAD' });
   if (row.stage === 'WON') {
-    await add('DEAL_WON', row.closedAt!, 'Won (was Negotiation)', { from: 'NEGOTIATION' });
+    await add('DEAL_WON', row.closedAt!, `Won at ${pesos} (was Negotiation)`, {
+      from: 'NEGOTIATION',
+    });
   } else if (row.stage === 'LOST') {
     const meta = { from: 'PROPOSAL', lostReason: row.lostReason ?? null };
-    await add('DEAL_LOST', row.closedAt!, 'Lost (was Proposal)', meta);
+    const reason = LOST_REASON_LABEL[row.lostReason ?? ''] ?? 'Other';
+    await add('DEAL_LOST', row.closedAt!, `Lost: ${reason} (was Proposal)`, meta);
   } else if (row.stage !== 'LEAD') {
     const summary = `Moved from Lead to ${STAGE_LABEL[row.stage]}`;
     await add('DEAL_STAGE_CHANGED', row.stageChangedAt, summary, { from: 'LEAD', to: row.stage });
