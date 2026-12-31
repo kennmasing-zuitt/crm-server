@@ -81,9 +81,9 @@ export interface DealOut {
 
 export const CREATE = `mutation ($input: CreateDealInput!) { createDeal(input: $input) { ${DEAL_FIELDS} } }`;
 export const MOVE = `mutation ($id: ID!, $stage: DealStage!, $beforeId: ID, $v: Int!,
-  $lostReason: LostReason, $lostNote: String) {
+  $lostReason: LostReason, $lostNote: String, $closedOn: Date) {
   moveDeal(id: $id, stage: $stage, beforeId: $beforeId, expectedVersion: $v,
-    lostReason: $lostReason, lostNote: $lostNote) { ${DEAL_FIELDS} } }`;
+    lostReason: $lostReason, lostNote: $lostNote, closedOn: $closedOn) { ${DEAL_FIELDS} } }`;
 export const DEAL = `query ($id: ID!) { deal(id: $id) { ${DEAL_FIELDS} } }`;
 export const TIMELINE = `query ($id: ID!) { timeline(ref: { type: DEAL, id: $id }) {
   items { kind summary refs { type id title } meta { key value } } } }`;

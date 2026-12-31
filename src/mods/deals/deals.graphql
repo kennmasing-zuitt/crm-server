@@ -162,6 +162,8 @@ extend type Mutation {
     expectedVersion: Int!
     lostReason: LostReason
     lostNote: String
+    "WON/LOST only: the Manila calendar date of the close, today or earlier (default today)."
+    closedOn: Date
   ): Deal! @auth(requires: "deals:write")
   "on: a Manila calendar date, today or later; note 0-200 characters."
   setFollowUp(id: ID!, on: Date!, note: String): Deal! @auth(requires: "deals:write")
