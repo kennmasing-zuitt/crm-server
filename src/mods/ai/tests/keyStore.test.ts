@@ -20,7 +20,7 @@ const sid = () => `session-${(n += 1)}-${Math.random().toString(36).slice(2)}`;
 const T0 = Date.UTC(2026, 11, 31, 1, 0, 0);
 const entry = (key = 'sk-test-0000000000000000000000') => ({
   provider: 'OPENAI' as const,
-  model: 'gpt-4o-mini',
+  model: 'gpt-6-luna',
   key: new SecretKey(key),
 });
 
@@ -42,7 +42,7 @@ describe('key store', () => {
     const b = sid();
     setKey(a, entry(), T0);
     setKey(b, entry(), T0);
-    expect(peekKey(a, T0)?.model).toBe('gpt-4o-mini');
+    expect(peekKey(a, T0)?.model).toBe('gpt-6-luna');
     forget(a);
     expect(peekKey(a, T0)).toBeUndefined();
     expect(peekKey(b, T0)).toBeDefined();
@@ -53,7 +53,7 @@ describe('key store', () => {
   it('a new key replaces the old one for the same session', () => {
     const a = sid();
     setKey(a, entry(), T0);
-    setKey(a, { ...entry(), provider: 'GEMINI', model: 'gemini-2.5-flash' }, T0 + 1000);
+    setKey(a, { ...entry(), provider: 'GEMINI', model: 'gemini-3.8-flash' }, T0 + 1000);
     expect(peekKey(a, T0 + 1000)).toMatchObject({ provider: 'GEMINI', setAt: T0 + 1000 });
     forget(a);
   });

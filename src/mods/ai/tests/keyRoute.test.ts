@@ -32,13 +32,13 @@ describe('POST /ai/key', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body).toEqual({
-      status: { available: true, provider: 'ANTHROPIC', model: 'claude-haiku-4-5' },
+      status: { available: true, provider: 'ANTHROPIC', model: 'claude-haiku-5-5' },
     });
     expect(res.text.includes(secret)).toBe(false);
     expect(peekKey(me.sessionId)?.key.reveal()).toBe(key);
     const status = await gqlAs(me, STATUS);
     expect(status.data).toEqual({
-      aiStatus: { available: true, provider: 'ANTHROPIC', model: 'claude-haiku-4-5' },
+      aiStatus: { available: true, provider: 'ANTHROPIC', model: 'claude-haiku-5-5' },
     });
   });
 
@@ -47,9 +47,9 @@ describe('POST /ai/key', () => {
     const res = await postKey(keyRoutes(), me.client.cookie, {
       provider: 'GEMINI',
       key: canaryKey('AIza').key,
-      model: 'gemini-2.5-flash-lite',
+      model: 'gemini-3.8-flash',
     });
-    expect(res.body.status.model).toBe('gemini-2.5-flash-lite');
+    expect(res.body.status.model).toBe('gemini-3.8-flash');
     const other = await makeSession(me.user.id);
     expect(peekKey(other.id)).toBeUndefined();
   });
@@ -61,6 +61,10 @@ describe('POST /ai/key', () => {
     [{ provider: 'OPENAI', key: 'sk-has a space-0123456789' }, 'key', 'invalid'],
     [{ provider: 'OPENAI', key: `sk-${'x'.repeat(400)}` }, 'key', 'invalid'],
     [{ provider: 'OPENAI', key: FAKE_KEY, model: 'gpt-9' }, 'model', 'invalid'],
+    // Retired or shut down at the provider (allow-list check, 2026-12-31).
+    [{ provider: 'ANTHROPIC', key: FAKE_KEY, model: 'claude-sonnet-4-5' }, 'model', 'invalid'],
+    [{ provider: 'GEMINI', key: FAKE_KEY, model: 'gemini-2.5-flash' }, 'model', 'invalid'],
+    [{ provider: 'OPENAI', key: FAKE_KEY, model: 'gpt-4o-mini' }, 'model', 'invalid'],
     [{ provider: 'OPENAI', key: FAKE_KEY, url: 'https://x' }, 'body', 'invalid'],
   ])('refuses %j: VALIDATION_ERROR on %s (%s), nothing stored', async (body, path, rule) => {
     const me = await signedInAs(app(), 'SALES_MANAGER');
