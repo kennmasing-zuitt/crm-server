@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PortCaller, TimelineEntryInput } from '../../../core/module.js';
-import { ownerInScope } from '../../../shared/authz/scope.js';
+import type { RecordRefInput, TimelineEntryInput } from '../../../core/module.js';
 import { isBusinessDay } from '../../../shared/time/business.js';
 import { addDays, manilaDate, manilaInstant } from '../../../shared/time/manila.js';
 import { seedId } from '../../../shared/seed/seedId.js';
@@ -18,20 +17,26 @@ const links = loadSeedLinks();
 // A fixed run instant: Wednesday 30 Dec 2026, 10:15 Manila.
 const now = new Date('2026-12-30T02:15:00Z');
 const today = manilaDate(now);
-// Answers like the real deals port: only for a caller with a principal and deals:read.
-const seededDeals = {
-  describe: async (c: PortCaller, ids: readonly string[]) =>
-    !(await ownerInScope(c, 'deals:read', 'any owner'))
-      ? []
-      : links.deals
-          .map((d) => ({ id: String(seedId(`deals:${d.n}`)), title: d.title }))
-          .filter((d) => ids.includes(d.id)),
-};
+// SeedContext.describe as the live seed answers it once the people and deals seeds have run.
+const LIVE = new Map([
+  ...links.companies.map((c) => [`COMPANY:${String(seedId(`companies:${c.n}`))}`, c.name]),
+  ...links.contacts.map((c) => [`CONTACT:${String(seedId(`contacts:${c.n}`))}`, c.name]),
+  ...links.deals.map((d) => [`DEAL:${String(seedId(`deals:${d.n}`))}`, d.title]),
+] as Array<[string, string]>);
+const describeFrom =
+  (live: ReadonlyMap<string, string>) => async (refs: readonly RecordRefInput[]) =>
+    refs.flatMap((r) => {
+      const title = live.get(`${r.type}:${r.id}`);
+      return title === undefined ? [] : [{ ...r, title }];
+    });
+// The 12 stale seed deals (s-pipeline): no activity may touch them in the last 7 days.
+const STALE_DEALS = [2, 5, 9, 13, 16, 20, 24, 28, 32, 35, 39, 43];
 
-function context() {
+function context(live: ReadonlyMap<string, string> = LIVE) {
   const entries: { actor: string | null; entry: TimelineEntryInput }[] = [];
   const { ctx, lines } = fakeSeedContext({
     now,
+    describe: describeFrom(live),
     timelineAs: (actor) => ({
       add: async (entry) => {
         entries.push({ actor: actor.id, entry });
@@ -80,12 +85,13 @@ describe('seed plan', () => {
     }
   });
 
-  it("deal touches never pass the deal's own lastActivityAt (stale deals stay stale)", () => {
-    for (const row of plan.filter((r) => r.links.dealId && (r.kind !== 'TASK' || r.doneAt))) {
+  it("no deal row (touch or task) passes the deal's own lastActivityAt (stale deals stay stale)", () => {
+    for (const row of plan.filter((r) => r.links.dealId)) {
       const deal = links.deals.find((d) => String(seedId(`deals:${d.n}`)) === row.links.dealId)!;
       const last = manilaInstant(addDays(today, -deal.touchDaysAgo), deal.touchTime);
-      const touch = row.doneAt ?? row.occurredAt;
-      expect(touch.getTime(), `row ${row.n} deal ${deal.n}`).toBeLessThanOrEqual(last.getTime());
+      for (const at of [row.occurredAt, row.doneAt ?? row.occurredAt]) {
+        expect(at.getTime(), `row ${row.n} deal ${deal.n}`).toBeLessThanOrEqual(last.getTime());
+      }
     }
   });
 
@@ -121,36 +127,49 @@ describe('seed plan', () => {
     }
   });
 
+  it('no activity in the last 7 days links a stale seed deal (they stay stale)', () => {
+    const weekAgo = manilaInstant(addDays(today, -7), '00:00').getTime();
+    const stale = new Set(STALE_DEALS.map((n) => String(seedId(`deals:${n}`))));
+    const recent = plan.filter(
+      (r) =>
+        r.links.dealId &&
+        stale.has(r.links.dealId) &&
+        (r.doneAt ?? r.occurredAt).getTime() >= weekAgo,
+    );
+    expect(recent.map((r) => r.n)).toEqual([]);
+    // The mirror agrees with s-pipeline: those deals were last touched 7+ days ago.
+    const touched = links.deals.filter((d) => STALE_DEALS.includes(d.n)).map((d) => d.touchDaysAgo);
+    expect(touched.every((days) => days >= 7)).toBe(true);
+  });
+
   it('is a pure function of now', () => {
     expect(JSON.stringify(seedPlan(links, now))).toBe(JSON.stringify(plan));
   });
 });
 
 describe('seed()', () => {
-  it('skips when the deals seed has not run (stub deals port)', async () => {
-    const { ctx, lines, entries } = context();
-    await seed(ctx, { describe: async () => [] });
-    expect(lines).toEqual(['  activities: no seeded deals found, skipped']);
+  it('fails loudly, writing nothing, when the people/deals seeds have not run', async () => {
+    const { ctx, entries } = context(new Map());
+    await expect(seed(ctx)).rejects.toThrow(
+      /^activities seed: 220 linked records missing or renamed vs seed\/links\.json/,
+    );
     expect(entries).toEqual([]);
     expect(await ActivityModel.countDocuments()).toBe(0);
   });
 
-  it('fails loudly when a seeded deal title differs from links.json', async () => {
-    const { ctx } = context();
-    const renamed = {
-      describe: async (c: PortCaller, ids: readonly string[]) =>
-        (await seededDeals.describe(c, ids)).map((d, i) =>
-          i === 3 ? { ...d, title: 'Renamed' } : d,
-        ),
-    };
-    await expect(seed(ctx, renamed)).rejects.toThrow(
-      'activities seed: deals 4 differ from seed/links.json.',
+  it('fails loudly when a seeded title differs from links.json', async () => {
+    const renamed = new Map(LIVE);
+    const deal4 = `DEAL:${String(seedId('deals:4'))}`;
+    renamed.set(deal4, 'Renamed');
+    const { ctx } = context(renamed);
+    await expect(seed(ctx)).rejects.toThrow(
+      `activities seed: 1 linked records missing or renamed vs seed/links.json (DEAL "${LIVE.get(deal4)}")`,
     );
   });
 
   it('writes 300 activities with one entry each (+15 completions) as their owners; a rerun adds nothing', async () => {
     const run = context();
-    await seed(run.ctx, seededDeals);
+    await seed(run.ctx);
     expect(await ActivityModel.countDocuments()).toBe(300);
     expect(await ActivityModel.countDocuments({ kind: 'TASK', doneAt: { $ne: null } })).toBe(15);
     expect(run.entries).toHaveLength(315);
@@ -162,7 +181,7 @@ describe('seed()', () => {
     expect(run.lines.at(-1)).toBe('  activities: 300 created, 0 already there');
 
     const again = context();
-    await seed(again.ctx, seededDeals);
+    await seed(again.ctx);
     expect(again.entries).toEqual([]);
     expect(again.lines.at(-1)).toBe('  activities: 0 created, 300 already there');
     expect(await ActivityModel.countDocuments()).toBe(300);

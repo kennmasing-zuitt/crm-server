@@ -75,7 +75,13 @@ function target(i: number, links: SeedLinks, now: Date, today: string, days: str
     ref('COMPANY', `companies:${d.companyN}`, links.companies[d.companyN - 1]!.name),
   ];
   const at = manilaInstant(addDays(today, -ago), time);
-  return { owner: d.owner, refs, at: new Date(Math.min(at.getTime(), now.getTime() - MINUTE)) };
+  const last = manilaInstant(addDays(today, -d.touchDaysAgo), d.touchTime);
+  return {
+    owner: d.owner,
+    refs,
+    at: new Date(Math.min(at.getTime(), now.getTime() - MINUTE)),
+    notAfter: last,
+  };
 }
 
 /**
@@ -116,6 +122,9 @@ export function seedPlan(links: SeedLinks, now: Date): SeedRow[] {
     } else if (kind === 'TASK') {
       Object.assign(row, taskTiming(task, row.occurredAt, today, now));
       task += 1;
+      // A task on a deal is created no later than the deal's last touch, so no deal gets an
+      // activity after it: the 12 stale deals keep no activity in the last 7 days.
+      if (t.notAfter && row.occurredAt > t.notAfter) row.occurredAt = t.notAfter;
     }
     return row;
   });
