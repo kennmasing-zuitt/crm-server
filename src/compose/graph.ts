@@ -5,12 +5,16 @@ import { guardResolvers } from '../core/graphql/guard.js';
 import { createLimiters, type LimitConfig, type Limiters } from '../core/graphql/limits.js';
 import { rulesFromSdl } from '../core/graphql/rules.js';
 import { scalarResolvers } from '../core/graphql/scalars.js';
+import { logger } from '../core/log/logger.js';
 import type { AppModule } from '../core/module.js';
+import type { SessionHook } from '../core/providers.js';
 import { type AuditPort, auditPort } from '../mods/audit/index.js';
 import { authPort } from '../mods/auth/index.js';
+import { usersPort } from '../mods/users/index.js';
 import { modules as registry } from '../mods/index.js';
 import { PERMISSION_KEYS } from '../mods/roles/index.js';
 import { contextBuilder, type ContextDeps } from './context.js';
+import { sessionHooks } from './sessionHooks.js';
 
 export interface GraphOptions {
   /** Default: the composed schema.graphql at the package root. Tests pass fixture SDL. */
@@ -25,6 +29,7 @@ export interface GraphOptions {
   records?: ContextDeps['records'];
   search?: ContextDeps['search'];
   timelineHooks?: ContextDeps['timelineHooks'];
+  sessionHooks?: readonly SessionHook[];
 }
 
 // Schema-first: schema.graphql at the package root is the contract (built by `npm run gen`).
@@ -93,7 +98,9 @@ export function composeGraph(options: GraphOptions = {}) {
   const guarded = guardResolvers(rules, mergeRoots(modules), {
     limiters,
     logError:
-      options.logError ?? ((error, ctx, field) => console.error(ctx.requestId, field, error)),
+      options.logError ??
+      ((error, ctx, field) =>
+        logger.error('resolver failed', { requestId: ctx.requestId, field, error })),
   });
   const resolvers = {
     ...scalarResolvers,
@@ -101,6 +108,8 @@ export function composeGraph(options: GraphOptions = {}) {
     Query: guarded.Query,
     ...(Object.keys(guarded.Mutation).length ? { Mutation: guarded.Mutation } : {}),
   };
+  authPort.useSessionHooks(options.sessionHooks ?? sessionHooks);
+  usersPort.useLockoutPolicy(authPort.lockoutPolicy);
   const context = contextBuilder({
     auth: authPort,
     audit: options.audit ?? auditPort,

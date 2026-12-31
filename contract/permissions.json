@@ -30,7 +30,8 @@
       "kind": "USER",
       "rank": 0,
       "home": "/today",
-      "hasTeam": true
+      "hasTeam": true,
+      "isAgent": false
     },
     {
       "key": "SALES_REP",
@@ -38,7 +39,8 @@
       "kind": "USER",
       "rank": 0,
       "home": "/today",
-      "hasTeam": true
+      "hasTeam": true,
+      "isAgent": false
     },
     {
       "key": "MARKETING",
@@ -46,7 +48,8 @@
       "kind": "USER",
       "rank": 0,
       "home": "/segments",
-      "hasTeam": false
+      "hasTeam": false,
+      "isAgent": false
     },
     {
       "key": "SUPPORT_AGENT",
@@ -54,7 +57,8 @@
       "kind": "USER",
       "rank": 0,
       "home": "/today",
-      "hasTeam": false
+      "hasTeam": false,
+      "isAgent": true
     },
     {
       "key": "VIEWER",
@@ -62,7 +66,8 @@
       "kind": "USER",
       "rank": 0,
       "home": "/today",
-      "hasTeam": false
+      "hasTeam": false,
+      "isAgent": false
     }
   ],
   "permissions": [

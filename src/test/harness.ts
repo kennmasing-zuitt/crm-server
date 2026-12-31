@@ -19,6 +19,9 @@ export const RELAXED_LIMITS: LimitConfig = {
   authPerIp: { points: 100000, duration: 60 },
   authPerEmail: { points: 100000, duration: 60 },
   sensitivePerSession: { points: 100000, duration: 60 },
+  perCall: { points: 100000, duration: 60 },
+  searchPerSession: { points: 100000, duration: 60 },
+  aiPerSession: { points: 100000, duration: 60 },
 };
 
 /** The database named in MONGO_URI (vitest.config.ts): every test database starts with it. */

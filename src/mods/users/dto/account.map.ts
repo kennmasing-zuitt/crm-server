@@ -5,7 +5,7 @@ import type { User } from '../db/user.model.js';
 
 export type StoredAccount = Pick<
   User,
-  'email' | 'name' | 'roleKey' | 'status' | 'mustChangePassword'
+  'email' | 'name' | 'roleKey' | 'status' | 'mustChangePassword' | 'team'
 > & {
   _id: unknown;
   createdAt: Date;
@@ -15,7 +15,7 @@ export type StoredAccount = Pick<
 
 /** Everything toAccount reads. Never a hash or a sealed secret. */
 export const ACCOUNT_FIELDS =
-  'email name roleKey status mustChangePassword createdAt ' +
+  'email name roleKey team status mustChangePassword createdAt ' +
   'login.lockedUntil login.lastAt totp.enabledAt totp.lockedUntil';
 
 /** The later of the password lock and the code lock, when still in force. */
@@ -34,6 +34,7 @@ export function toAccount(doc: StoredAccount, now = new Date()): Account {
     name: toPersonName(doc.name),
     roleKey: doc.roleKey as RoleKey,
     roleLabel: rolesPort.labelOf(doc.roleKey),
+    team: doc.team ?? null,
     status: doc.status,
     totpEnrolled: doc.totp?.enabledAt != null,
     mustChangePassword: doc.mustChangePassword,

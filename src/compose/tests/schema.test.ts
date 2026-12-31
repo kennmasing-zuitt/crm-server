@@ -85,13 +85,7 @@ describe('the composed contract', () => {
 
   it('the error code list has no duplicates and includes the codes the guard raises', () => {
     expect(new Set(ERROR_CODES).size).toBe(ERROR_CODES.length);
-    for (const code of [
-      'UNAUTHENTICATED',
-      'FORBIDDEN',
-      'WRONG_STAGE',
-      'RATE_LIMITED',
-      'NOT_IMPLEMENTED',
-    ]) {
+    for (const code of ['UNAUTHENTICATED', 'FORBIDDEN', 'WRONG_STAGE', 'RATE_LIMITED']) {
       expect(ERROR_CODES).toContain(code);
     }
   });

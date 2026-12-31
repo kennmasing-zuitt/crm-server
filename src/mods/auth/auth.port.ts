@@ -1,5 +1,7 @@
 import type { Principal, SessionInfo } from '../../core/graphql/context.js';
 import type { Scope } from '../../core/ports.js';
+import type { SessionHook } from '../../core/providers.js';
+import type { LockoutPolicy } from '../users/index.js';
 
 /** Who a request is, worked out from its session cookie. Becomes part of the RequestContext. */
 export interface RequestIdentity {
@@ -16,4 +18,10 @@ export interface AuthPort {
    * user's status and session epoch.
    */
   resolveRequest(token: string | undefined): Promise<RequestIdentity>;
+  /** Plan C port: deletes every session of the user and runs the session hooks for each. */
+  endSessions(userId: string): Promise<void>;
+  /** Called once by src/compose/graph.ts with src/compose/sessionHooks.ts. */
+  useSessionHooks(hooks: readonly SessionHook[]): void;
+  /** The lockout policy from security_settings (handed to users at boot). */
+  lockoutPolicy(): Promise<LockoutPolicy>;
 }

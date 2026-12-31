@@ -23,6 +23,8 @@ export class AppError extends Error {
   readonly extra: ErrorExtra;
   /** Set by the guard so a report can be matched to a server log line. */
   requestId?: string;
+  /** Server-side only, never sent: this failure was the one that locked the account. */
+  lockedNow?: boolean;
 
   constructor(code: ErrorCode, message: string, extra: ErrorExtra = {}) {
     super(message);

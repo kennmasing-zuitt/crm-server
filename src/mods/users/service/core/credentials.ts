@@ -6,17 +6,15 @@ import {
   verifyPassword,
 } from '../../../../shared/crypto/password.js';
 import { UserModel } from '../../db/user.model.js';
-import type { AuthUser } from '../../users.port.js';
+import type { AuthUser, LockoutPolicy } from '../../users.port.js';
 import { AUTH_FIELDS, toAuthUser } from './map.js';
-
-export const MAX_FAILED_ATTEMPTS = 5;
-export const LOCK_MS = 15 * 60 * 1000;
+import { lockoutPolicy } from './policy.js';
 
 // One code and one sentence for an unknown email and a wrong password.
 const invalid = () => new AppError('INVALID_CREDENTIALS', 'Email or password is incorrect.');
 
-/** Counts a wrong password; the fifth in a row locks the account for 15 minutes. */
-async function registerFailure(id: unknown): Promise<void> {
+/** Counts a wrong password; the policy's threshold in a row locks the account. */
+async function registerFailure(id: unknown, policy: LockoutPolicy): Promise<boolean> {
   const after = await UserModel.findOneAndUpdate(
     { _id: id },
     { $inc: { 'login.failedCount': 1 } },
@@ -24,12 +22,15 @@ async function registerFailure(id: unknown): Promise<void> {
   )
     .select('login.failedCount')
     .lean();
-  if ((after?.login?.failedCount ?? 0) >= MAX_FAILED_ATTEMPTS) {
+  if ((after?.login?.failedCount ?? 0) >= policy.threshold) {
+    const until = new Date(Date.now() + policy.lockMs);
     await UserModel.updateOne(
       { _id: id },
-      { $set: { 'login.lockedUntil': new Date(Date.now() + LOCK_MS), 'login.failedCount': 0 } },
+      { $set: { 'login.lockedUntil': until, 'login.failedCount': 0 } },
     );
+    return true;
   }
+  return false;
 }
 
 export async function verifyCredentials(email: string, password: string): Promise<AuthUser> {
@@ -48,8 +49,9 @@ export async function verifyCredentials(email: string, password: string): Promis
     });
   }
   if (!(await verifyPassword(user.passwordHash, password))) {
-    await registerFailure(user._id);
-    throw invalid();
+    const error = invalid();
+    error.lockedNow = await registerFailure(user._id, await lockoutPolicy());
+    throw error;
   }
   // Only a caller who knows the password learns these two states.
   if (user.status !== 'ACTIVE') {

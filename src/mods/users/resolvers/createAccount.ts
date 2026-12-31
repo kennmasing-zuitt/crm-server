@@ -4,4 +4,4 @@ import { CreateAccountArgs } from '../dto/users.zod.js';
 import { createAccount as run } from '../service/admin/create.js';
 
 export const createAccount: MutationResolvers['createAccount'] = (_parent, args, ctx) =>
-  run(ctx, parse(CreateAccountArgs, args).input);
+  run(ctx, parse(CreateAccountArgs, args));

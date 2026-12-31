@@ -39,6 +39,8 @@ export const rolesPort: RolesPort = {
   rankOf: (roleKey) => def(roleKey).rank,
   hasTeam: (roleKey) => def(roleKey).hasTeam,
   teamRoles: () => ROLE_KEYS.filter((key) => ROLES[key].hasTeam),
+  agentRoles: () => ROLE_KEYS.filter((key) => ROLES[key].isAgent),
+  topRole: () => ROLE_KEYS.reduce((top, key) => (ROLES[key].rank > ROLES[top].rank ? key : top)),
   homeOf: (roleKey) => def(roleKey).home,
   canManage(caller, targetRoleKey) {
     const actorRole = caller.principal?.roleKey;

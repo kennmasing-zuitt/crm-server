@@ -44,7 +44,8 @@ export const userSchema = new Schema(
     /** True while the password is a temporary one. */
     mustChangePassword: { type: Boolean, default: true },
     tempPasswordExpiresAt: Date,
-    roleKey: { type: String, enum: ROLE_KEYS, required: true, immutable: true },
+    /** Changed only by service/admin/role.ts (unlockFields): every other update throws. */
+    roleKey: { type: String, enum: ROLE_KEYS, required: true },
     status: { type: String, enum: ACCOUNT_STATUSES, default: 'ACTIVE' },
     name: { type: personNameSchema, required: true },
     /** Sales team (Sales Manager and Sales Rep only), e.g. "NCR". T scope = same team. */
@@ -76,7 +77,8 @@ userSchema.pre(['find', 'findOne', 'findOneAndUpdate'], function () {
   this.projection(narrowed);
 });
 
-// The role is fixed at creation, for save() and for update operations alike.
+// The role changes only through changeAccountRole (rank rule, step-up, last Super Admin): any
+// other update operation that touches it throws.
 lockFields(userSchema, ['roleKey']);
 
 export type User = InferSchemaType<typeof userSchema>;

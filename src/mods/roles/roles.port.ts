@@ -26,7 +26,12 @@ export interface RolesPort {
   rankOf(roleKey: string): number;
   /** Sales roles carry a team. */
   hasTeam(roleKey: string): boolean;
+  /** Sales roles (deal owners). */
   teamRoles(): RoleKey[];
+  /** The highest-ranked role (Super Admin): bootstrap and the operator script create it. */
+  topRole(): RoleKey;
+  /** Ticket agent roles (round-robin pool). */
+  agentRoles(): RoleKey[];
   homeOf(roleKey: string): string;
   /**
    * Rank rule (graft 3, DECISIONS row 13): the caller may act on an account of `targetRoleKey`, or
