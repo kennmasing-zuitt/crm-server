@@ -45,7 +45,8 @@ function target(i: number, links: SeedLinks, now: Date, today: string, days: str
   const mode = i % 10;
   const slot = `${String(9 + Math.floor(((i * 5) % 16) / 2)).padStart(2, '0')}:${(i * 5) % 2 ? '30' : '00'}`;
   if (mode <= 5) {
-    const c = links.contacts[(i * 37) % links.contacts.length]!;
+    // The shift per lap of 120 rows gives each contact a mix of kinds (the rhythm divides 120).
+    const c = links.contacts[(i * 37 + Math.floor(i / 120) * 11) % links.contacts.length]!;
     const company = c.companyN ? links.companies[c.companyN - 1] : undefined;
     const refs = [ref('CONTACT', `contacts:${c.n}`, c.name)];
     if (company) refs.push(ref('COMPANY', `companies:${company.n}`, company.name));
@@ -85,15 +86,16 @@ export function seedPlan(links: SeedLinks, now: Date): SeedRow[] {
   const today = manilaDate(now);
   const days = businessDaysBack(today, 90);
   let task = 0;
+  const seen: Record<string, number> = {};
   return Array.from({ length: SEED_ACTIVITY_COUNT }, (_, i): SeedRow => {
     const kind = pick(KIND_RHYTHM, i);
     const t = target(i, links, now, today, days);
-    const byKind = Math.floor(i / KIND_RHYTHM.length);
+    const k = (seen[kind] = (seen[kind] ?? -1) + 1);
     const row: SeedRow = {
       n: i + 1,
       kind,
-      subject: pick(SUBJECTS[kind], byKind + i),
-      body: pick(BODIES[kind], byKind),
+      subject: pick(SUBJECTS[kind], k + Math.floor(i / 120) * 2),
+      body: pick(BODIES[kind], k * 3 + 1),
       occurredAt: t.at,
       owner: t.owner,
       links: {

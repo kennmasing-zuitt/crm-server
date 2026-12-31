@@ -3,15 +3,26 @@ import { withTransaction } from '../../core/db/transaction.js';
 import { seedId } from '../../shared/seed/seedId.js';
 import { DEMO_ACCOUNTS, demoEmail } from '../../shared/seed/demo.js';
 import { type DealsPort, dealsPort } from '../deals/index.js';
+import { rolesPort } from '../roles/index.js';
 import { ActivityModel } from './db/activity.model.js';
 import { loadSeedLinks, type SeedLinks } from './seed/links.js';
 import { seedPlan } from './seed/plan.js';
 import { insertActivity, markDone } from './service/write.js';
 
-/** A read-only caller for the seed's own check of the seeded deals (deals:read, all records). */
+/**
+ * A read-only caller for the seed's own check of the seeded deals: the demo Super Admin holding
+ * deals:read over all records and nothing else (ports need a principal to apply a scope).
+ */
 const seedReader: PortCaller = {
   requestId: 'seed',
-  principal: null,
+  principal: {
+    id: String(seedId('users:super@crm.local')),
+    email: 'super@crm.local',
+    roleKey: rolesPort.topRole(),
+    name: { given: 'Seed', family: 'Reader' },
+    team: null,
+    lastSignInAt: null,
+  },
   permissions: new Set(['deals:read']),
   scopes: new Map([['deals:read', 'ALL']]),
   teamMemberIds: async () => [],

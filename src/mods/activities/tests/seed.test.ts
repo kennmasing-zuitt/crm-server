@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { TimelineEntryInput } from '../../../core/module.js';
+import type { PortCaller, TimelineEntryInput } from '../../../core/module.js';
+import { ownerInScope } from '../../../shared/authz/scope.js';
 import { isBusinessDay } from '../../../shared/time/business.js';
 import { addDays, manilaDate, manilaInstant } from '../../../shared/time/manila.js';
 import { seedId } from '../../../shared/seed/seedId.js';
@@ -17,11 +18,14 @@ const links = loadSeedLinks();
 // A fixed run instant: Wednesday 30 Dec 2026, 10:15 Manila.
 const now = new Date('2026-12-30T02:15:00Z');
 const today = manilaDate(now);
+// Answers like the real deals port: only for a caller with a principal and deals:read.
 const seededDeals = {
-  describe: async (_c: unknown, ids: readonly string[]) =>
-    links.deals
-      .map((d) => ({ id: String(seedId(`deals:${d.n}`)), title: d.title }))
-      .filter((d) => ids.includes(d.id)),
+  describe: async (c: PortCaller, ids: readonly string[]) =>
+    !(await ownerInScope(c, 'deals:read', 'any owner'))
+      ? []
+      : links.deals
+          .map((d) => ({ id: String(seedId(`deals:${d.n}`)), title: d.title }))
+          .filter((d) => ids.includes(d.id)),
 };
 
 function context() {
@@ -100,6 +104,23 @@ describe('seed plan', () => {
     });
   });
 
+  it('a contact with several activities gets a mix of kinds and subjects', () => {
+    const byContact = new Map<string, { kinds: Set<string>; subjects: Set<string>; n: number }>();
+    for (const row of plan.filter((r) => !r.links.dealId)) {
+      for (const id of row.links.contactIds) {
+        const e = byContact.get(id) ?? { kinds: new Set(), subjects: new Set(), n: 0 };
+        e.kinds.add(row.kind);
+        e.subjects.add(row.subject);
+        e.n += 1;
+        byContact.set(id, e);
+      }
+    }
+    for (const [id, e] of byContact) {
+      if (e.n >= 3) expect(e.kinds.size, id).toBeGreaterThan(1);
+      expect(e.subjects.size, id).toBe(e.n);
+    }
+  });
+
   it('is a pure function of now', () => {
     expect(JSON.stringify(seedPlan(links, now))).toBe(JSON.stringify(plan));
   });
@@ -117,7 +138,7 @@ describe('seed()', () => {
   it('fails loudly when a seeded deal title differs from links.json', async () => {
     const { ctx } = context();
     const renamed = {
-      describe: async (c: unknown, ids: readonly string[]) =>
+      describe: async (c: PortCaller, ids: readonly string[]) =>
         (await seededDeals.describe(c, ids)).map((d, i) =>
           i === 3 ? { ...d, title: 'Renamed' } : d,
         ),
