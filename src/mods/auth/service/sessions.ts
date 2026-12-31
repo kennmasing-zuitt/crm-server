@@ -2,8 +2,7 @@ import type { RequestContext, SessionStage } from '../../../core/graphql/context
 import { hashToken, newToken } from '../../../shared/crypto/token.js';
 import { SessionModel } from '../db/session.model.js';
 
-/** Idle limit of a FULL session: 8 hours without a request signs out (BRIEF.md). */
-export const IDLE_MS = 8 * 60 * 60 * 1000;
+// Idle limit: security_settings.idleMinutes (default 480 = 8 h, BRIEF.md), read per request.
 /** Absolute life of a FULL session. */
 export const FULL_TTL_MS = 12 * 60 * 60 * 1000;
 /** Absolute life of a session that has not passed the second factor. */

@@ -8,11 +8,21 @@ import { env } from './core/config/env.js';
 import { formatError } from './core/errors/formatError.js';
 import type { RequestContext } from './core/graphql/context.js';
 import { depthLimit } from './core/graphql/depthLimit.js';
+import { operationLimits } from './core/graphql/operationLimits.js';
 import { bodyErrors, csrfGuard, globalRateLimit, JSON_BODY_LIMIT } from './core/http/security.js';
 import { securityHeaders } from './core/http/headers.js';
 import { mountClient } from './core/http/static.js';
+import { logger } from './core/log/logger.js';
 
 export const MAX_QUERY_DEPTH = 8;
+
+/** Apollo's own log lines go through the redacting logger too (never raw requests). */
+const apolloLogger = {
+  debug: () => {},
+  info: (...parts: unknown[]) => logger.info('apollo', { parts }),
+  warn: (...parts: unknown[]) => logger.warn('apollo', { parts }),
+  error: (...parts: unknown[]) => logger.error('apollo', { parts }),
+};
 
 export interface AppOptions extends GraphOptions {
   /** Default: env.CLIENT_DIST. */
@@ -27,8 +37,10 @@ export async function createApp(options: AppOptions = {}) {
     typeDefs: graph.typeDefs,
     resolvers: graph.resolvers,
     formatError,
-    validationRules: [depthLimit(MAX_QUERY_DEPTH)],
-    introspection: env.NODE_ENV !== 'production',
+    logger: apolloLogger,
+    validationRules: [depthLimit(MAX_QUERY_DEPTH), operationLimits()],
+    // Graft 6: the schema is not served outside development.
+    introspection: env.NODE_ENV === 'development',
     includeStacktraceInErrorResponses: false,
     allowBatchedHttpRequests: false,
     plugins: [ApolloServerPluginLandingPageDisabled()],

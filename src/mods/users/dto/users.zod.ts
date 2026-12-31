@@ -17,6 +17,12 @@ import { ACCOUNT_LIMITS } from './limits.js';
 // GraphQL sends null for an omitted optional input; every optional here accepts it.
 const absent = (value: unknown) => value ?? undefined;
 const reason = text(ACCOUNT_LIMITS.reason);
+const team = optionalText(ACCOUNT_LIMITS.team);
+/** "123 456" -> "123456"; empty -> undefined (the service answers STEP_UP_REQUIRED). */
+const stepUpCode = z.preprocess(
+  (v) => (typeof v === 'string' ? v.replace(/\s+/g, '') || undefined : (v ?? undefined)),
+  z.string().max(12).optional(),
+);
 
 export const AccountsArgs = z.object({
   filter: z.preprocess(
@@ -34,7 +40,8 @@ export const AccountsArgs = z.object({
 export const AccountIdArgs = z.object({ id: objectId });
 
 export const CreateAccountArgs = z.object({
-  input: z.object({ email, name: personName, roleKey: z.enum(ROLE_KEYS) }),
+  input: z.object({ email, name: personName, roleKey: z.enum(ROLE_KEYS), team }),
+  stepUpCode,
 });
 
 export const UpdateAccountArgs = z.object({
@@ -42,7 +49,15 @@ export const UpdateAccountArgs = z.object({
   input: z.object({
     email: optionalEmail,
     name: z.preprocess(absent, personName.optional()),
+    team,
   }),
+});
+
+export const ChangeAccountRoleArgs = z.object({
+  id: objectId,
+  roleKey: z.enum(ROLE_KEYS),
+  team,
+  stepUpCode,
 });
 
 export const SetAccountStatusArgs = z.object({
@@ -51,10 +66,11 @@ export const SetAccountStatusArgs = z.object({
   reason,
 });
 
-export const ResetAuthenticatorArgs = z.object({ id: objectId, reason });
+export const ResetTotpArgs = z.object({ id: objectId, reason, stepUpCode });
 
 export type AccountsInput = z.infer<typeof AccountsArgs>;
-export type CreateAccountInput = z.infer<typeof CreateAccountArgs>['input'];
+export type CreateAccountArgsData = z.infer<typeof CreateAccountArgs>;
 export type UpdateAccountInput = z.infer<typeof UpdateAccountArgs>['input'];
+export type ChangeAccountRoleInput = z.infer<typeof ChangeAccountRoleArgs>;
 export type SetAccountStatusInput = z.infer<typeof SetAccountStatusArgs>;
-export type ResetAuthenticatorInput = z.infer<typeof ResetAuthenticatorArgs>;
+export type ResetTotpInput = z.infer<typeof ResetTotpArgs>;

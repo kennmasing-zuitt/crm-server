@@ -17,6 +17,12 @@ export interface AuthUser {
   lastSignInAt: Date | null;
 }
 
+/** Lockout from security_settings (auth): N wrong in a row locks for lockMs. */
+export interface LockoutPolicy {
+  threshold: number;
+  lockMs: number;
+}
+
 export interface TotpEnrolmentSecret {
   /** Base32, for manual entry. Returned once, never stored in the clear. */
   secret: string;
@@ -49,11 +55,13 @@ export interface UsersPort {
   activeByRole(roleKey: RoleKey): Promise<UserSummary[]>;
 
   getAuthUser(id: string): Promise<AuthUser | null>;
+  /** The account with this email (trimmed, lower-cased), any status; null when none. */
+  byEmail(email: string): Promise<AuthUser | null>;
 
   /**
-   * Checks email + password with lockout (5 wrong in a row locks for 15 minutes). Throws
-   * INVALID_CREDENTIALS (unknown email and wrong password alike), ACCOUNT_LOCKED,
-   * ACCOUNT_DISABLED or TEMP_PASSWORD_EXPIRED.
+   * Checks email + password with lockout (security_settings: lockoutThreshold wrong in a row
+   * locks for lockoutMinutes). Throws INVALID_CREDENTIALS (unknown email and wrong password alike),
+   * ACCOUNT_LOCKED, ACCOUNT_DISABLED or TEMP_PASSWORD_EXPIRED.
    */
   verifyCredentials(email: string, password: string): Promise<AuthUser>;
   /** Password check for an already signed-in user (change password). No lockout. */
@@ -68,9 +76,16 @@ export interface UsersPort {
   /**
    * Accepts a code at most once: the matched 30 s step must be newer than the last accepted one,
    * so a code seen once (shoulder-surfed, replayed) cannot sign in again. Throws
-   * INVALID_TOTP_CODE, or TOTP_LOCKED after 5 wrong codes in a row (15 minutes).
+   * INVALID_TOTP_CODE, or TOTP_LOCKED after lockoutThreshold wrong codes in a row.
    */
   consumeTotp(userId: string, code: string): Promise<void>;
+  /**
+   * Step-up (graft 4): a fresh code from the caller's own authenticator. No code ->
+   * STEP_UP_REQUIRED; otherwise exactly consumeTotp (replay-proof, counts toward the lock).
+   */
+  requireStepUp(userId: string, code: string | undefined): Promise<void>;
+  /** Wired once by src/compose/graph.ts: the lockout policy from security_settings (auth). */
+  useLockoutPolicy(source: () => Promise<LockoutPolicy>): void;
 
   /** Ends every session of the user ("sign out everywhere"). */
   bumpSessionEpoch(userId: string): Promise<void>;

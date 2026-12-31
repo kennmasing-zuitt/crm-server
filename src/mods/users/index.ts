@@ -3,7 +3,13 @@ import { usersResolvers } from './resolvers/index.js';
 import { seed } from './seed.js';
 
 export { usersPort } from './service/core/port.js';
-export type { AuthUser, TotpEnrolmentSecret, UserSummary, UsersPort } from './users.port.js';
+export type {
+  AuthUser,
+  LockoutPolicy,
+  TotpEnrolmentSecret,
+  UserSummary,
+  UsersPort,
+} from './users.port.js';
 
 export const usersModule: AppModule = {
   name: 'users',

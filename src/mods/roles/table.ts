@@ -31,8 +31,10 @@ export interface RoleDef {
   rank: number;
   /** Client route a signed-in person lands on. */
   home: string;
-  /** Only sales roles carry a team (users.team). */
+  /** Only sales roles carry a team (users.team); they are the deal owners. */
   hasTeam: boolean;
+  /** Ticket agents: the round-robin pool and ticket assignees. */
+  isAgent: boolean;
 }
 
 export const ROLES: Record<RoleKey, RoleDef> = {
@@ -42,6 +44,7 @@ export const ROLES: Record<RoleKey, RoleDef> = {
     rank: 3,
     home: '/admin/accounts',
     hasTeam: false,
+    isAgent: false,
   },
   REGULAR_ADMIN: {
     label: 'Regular Admin',
@@ -49,6 +52,7 @@ export const ROLES: Record<RoleKey, RoleDef> = {
     rank: 2,
     home: '/admin/accounts',
     hasTeam: false,
+    isAgent: false,
   },
   SUPPORT_ADMIN: {
     label: 'Support Admin',
@@ -56,12 +60,48 @@ export const ROLES: Record<RoleKey, RoleDef> = {
     rank: 1,
     home: '/admin/accounts',
     hasTeam: false,
+    isAgent: false,
   },
-  SALES_MANAGER: { label: 'Sales Manager', kind: 'USER', rank: 0, home: '/today', hasTeam: true },
-  SALES_REP: { label: 'Sales Rep', kind: 'USER', rank: 0, home: '/today', hasTeam: true },
-  MARKETING: { label: 'Marketing', kind: 'USER', rank: 0, home: '/segments', hasTeam: false },
-  SUPPORT_AGENT: { label: 'Support Agent', kind: 'USER', rank: 0, home: '/today', hasTeam: false },
-  VIEWER: { label: 'Viewer', kind: 'USER', rank: 0, home: '/today', hasTeam: false },
+  SALES_MANAGER: {
+    label: 'Sales Manager',
+    kind: 'USER',
+    rank: 0,
+    home: '/today',
+    hasTeam: true,
+    isAgent: false,
+  },
+  SALES_REP: {
+    label: 'Sales Rep',
+    kind: 'USER',
+    rank: 0,
+    home: '/today',
+    hasTeam: true,
+    isAgent: false,
+  },
+  MARKETING: {
+    label: 'Marketing',
+    kind: 'USER',
+    rank: 0,
+    home: '/segments',
+    hasTeam: false,
+    isAgent: false,
+  },
+  SUPPORT_AGENT: {
+    label: 'Support Agent',
+    kind: 'USER',
+    rank: 0,
+    home: '/today',
+    hasTeam: false,
+    isAgent: true,
+  },
+  VIEWER: {
+    label: 'Viewer',
+    kind: 'USER',
+    rank: 0,
+    home: '/today',
+    hasTeam: false,
+    isAgent: false,
+  },
 };
 
 /**

@@ -6,18 +6,22 @@ import { type RoleKey, rolesPort } from '../../roles/index.js';
 import type { AuthUser } from '../../users/index.js';
 import { toPrincipal } from './identity.js';
 
-type Identity = Pick<RequestContext, 'principal' | 'permissions'>;
+type Identity = Pick<RequestContext, 'principal' | 'permissions' | 'scopes'>;
 
-/** The signed-in person, with the permission keys of their role. */
+/** The signed-in person, with the permission keys of their role and each key's scope. */
 export function toMe(ctx: Identity): Me {
   const who = requirePrincipal(ctx);
+  const keys = [...ctx.permissions].sort();
   return {
     id: who.id,
     email: who.email,
     name: toPersonName(who.name),
     roleKey: who.roleKey as RoleKey,
     roleLabel: rolesPort.labelOf(who.roleKey),
-    permissions: [...ctx.permissions].sort(),
+    team: who.team,
+    home: rolesPort.homeOf(who.roleKey),
+    permissions: keys,
+    scopes: keys.map((key) => ({ key, scope: ctx.scopes.get(key) ?? 'OWN' })),
     lastSignInAt: who.lastSignInAt,
   };
 }
@@ -27,6 +31,7 @@ export function meOf(user: AuthUser): Me {
   return toMe({
     principal: toPrincipal(user),
     permissions: new Set(rolesPort.permissionsFor(user.roleKey)),
+    scopes: rolesPort.scopesFor(user.roleKey),
   });
 }
 

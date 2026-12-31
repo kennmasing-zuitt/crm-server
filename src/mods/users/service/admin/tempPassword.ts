@@ -15,8 +15,8 @@ export async function issueTemporaryPassword(
   id: string,
 ): Promise<TemporaryPassword> {
   const target = await loadStored(id);
-  await assertCanManage(ctx, 'users.temp-password', { id, roleKey: target.roleKey });
   assertNotSelf(ctx, id);
+  await assertCanManage(ctx, { id, roleKey: target.roleKey });
   const value = newTempPassword();
   const expiresAt = tempPasswordExpiry();
   const passwordHash = await hashPassword(value);

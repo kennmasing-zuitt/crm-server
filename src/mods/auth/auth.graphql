@@ -4,6 +4,16 @@ enum SessionStage {
   TOTP_CHALLENGE
   FULL
 }
+"Which records a permission covers: all, my team's (owners on my team), or my own"
+enum AccessScope {
+  ALL
+  TEAM
+  OWN
+}
+type PermissionScope {
+  key: String!
+  scope: AccessScope!
+}
 "The signed-in person."
 type Me {
   id: ID!
@@ -11,29 +21,59 @@ type Me {
   name: PersonName!
   roleKey: RoleKey!
   roleLabel: String!
+  "Sales roles only"
+  team: String
+  "Client route to land on after sign-in"
+  home: String!
+  "Permission keys of the role (contract/permissions.json)"
   permissions: [String!]!
+  "The same keys with their scope"
+  scopes: [PermissionScope!]!
   lastSignInAt: DateTime
 }
+"stage null = signed out; me only when FULL"
 type AuthState {
   stage: SessionStage
   me: Me
-} # stage null = signed out; me only when FULL
+}
+"Shown once while the pending secret lives (15 minutes)"
 type TotpEnrolment {
-  qrDataUrl: String!
-  otpauthUrl: String!
-  secret: String!
+  "An SVG document of the otpauth QR code"
+  qrSvg: String!
+  "The base32 secret in groups of four, for typing into an authenticator app"
+  manualKey: String!
+}
+"Security settings (singleton). Bounds: idle 15-480 min, lockout 3-10 tries, 5-60 min."
+type SecuritySettings {
+  idleMinutes: Int!
+  lockoutThreshold: Int!
+  lockoutMinutes: Int!
+  version: Int!
+  updatedAt: DateTime
 }
 input SignInInput {
+  "1-254 characters"
   email: String!
+  "1-1024 characters"
   password: String!
 }
 input ChangePasswordInput {
   currentPassword: String!
+  "12-128 characters"
   newPassword: String!
+}
+input SecuritySettingsInput {
+  "15-480"
+  idleMinutes: Int!
+  "3-10"
+  lockoutThreshold: Int!
+  "5-60"
+  lockoutMinutes: Int!
 }
 extend type Query {
   authState: AuthState! @auth(requires: "public")
   me: Me! @auth(requires: "session:full")
+  securitySettings: SecuritySettings! @auth(requires: "security:manage")
 }
 extend type Mutation {
   signIn(input: SignInInput!): AuthState! @auth(requires: "public") @limit(bucket: AUTH)
@@ -50,4 +90,10 @@ extend type Mutation {
     @limit(bucket: SENSITIVE)
   signOut: Boolean! @auth(requires: "session:any")
   signOutEverywhere: Boolean! @auth(requires: "session:full")
+  "Step-up: stepUpCode is a fresh code from the caller's authenticator (STEP_UP_REQUIRED without it)."
+  updateSecuritySettings(
+    input: SecuritySettingsInput!
+    expectedVersion: Int!
+    stepUpCode: String
+  ): SecuritySettings! @auth(requires: "security:manage") @limit(bucket: SENSITIVE)
 }
