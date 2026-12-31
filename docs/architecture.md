@@ -42,14 +42,15 @@ variable-coercion errors are masked and the shared logger redacts error metadata
 `core/ports.ts` and `core/providers.ts` define record, search, timeline and session contracts.
 Composition wires record access for CONTACT/COMPANY/DEAL/ACTIVITY/TICKET; search for
 CONTACT/COMPANY/DEAL/TICKET; timeline hooks for deals, tickets, contacts, companies; and
-session cleanup to `aiPort.forget`. These feature ports remain stub implementations in slice 0.
+session cleanup to `aiPort.forget`. Every feature module implements its port (wave 4).
 CAMPAIGN has no record provider and therefore is not readable through ctx.records.
 
 Timeline writes require the caller's transaction, insert append-only entries and execute hooks
 in that transaction. Reads check record access first. Search fans out through provider scopes.
-`/ai/key` and `/ai/key/clear` are mounted behind the HTTP guards with a 4 KB body limit, but the
-contract-owned router returns 501: session authorization and key storage are not implemented
-there yet. No live provider calls or real email sending are implemented.
+`/ai/key` and `/ai/key/clear` are mounted behind the HTTP guards with a 4 KB body limit
+(`aiKeyRoutes`): the router checks the session (ai:use, FULL) and keeps the visitor's key in this
+process's memory only, per session. `POST /csat/:token` (public survey) takes the same CSRF guard
+and its own per-IP limit. No real email is sent: mail goes to the stub outbox.
 
 Money uses integer centavos. Manila calendar-date helpers and business-minute arithmetic use
 Mon–Fri 09:00–18:00, excluding the checked-in 2026–2027 holiday list. Demo seed identities derive
