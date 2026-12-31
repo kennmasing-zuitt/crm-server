@@ -1,6 +1,7 @@
 import { isValidObjectId, Types } from 'mongoose';
 
 import type { PortCaller, SearchHit, TimelineHook } from '../../../core/module.js';
+import type { TicketMessage } from '../../../generated/graphql.js';
 import { addBusinessMinutes } from '../../../shared/time/business.js';
 import { addDays, manilaInstant } from '../../../shared/time/manila.js';
 import { AT_RISK_MINUTES, TicketModel } from '../db/ticket.model.js';
@@ -22,8 +23,15 @@ const oids = (ids: readonly string[]) =>
 async function readable(ctx: PortCaller, ids: readonly string[]) {
   if (!holds(ctx) || !ids.length) return [];
   return TicketModel.find({ _id: { $in: oids(ids) }, ...(await readScope(ctx)) })
-    .select('ref subject status')
-    .lean<Array<Pick<TicketRow, '_id' | 'ref' | 'subject' | 'status'>>>();
+    .select('ref subject status description contactId createdAt')
+    .lean<
+      Array<
+        Pick<
+          TicketRow,
+          '_id' | 'ref' | 'subject' | 'status' | 'description' | 'contactId' | 'createdAt'
+        >
+      >
+    >();
 }
 
 export async function canRead(ctx: PortCaller, id: string) {
@@ -79,9 +87,20 @@ export async function breachingFor(ctx: PortCaller, limit = 50, deps: TicketDeps
   return toTickets(ctx, rows, deps);
 }
 
-export async function messagesFor(ctx: PortCaller, ticketId: string) {
+/** messagesFor: the opening request (description, by the contact), then the messages oldest first. */
+export async function messagesFor(ctx: PortCaller, ticketId: string): Promise<TicketMessage[]> {
   const [row] = await readable(ctx, [ticketId]);
-  return row ? messagesOf(row._id) : [];
+  if (!row) return [];
+  const contactId = String(row.contactId);
+  const [contact] = await ctx.records.describe([{ type: 'CONTACT', id: contactId }]);
+  const opening: TicketMessage = {
+    id: String(row._id),
+    at: row.createdAt,
+    author: { id: contactId, name: contact?.title ?? 'Customer' },
+    body: row.description,
+    public: true,
+  };
+  return [opening, ...(await messagesOf(row._id))];
 }
 
 /** Company-wide counts over Manila dates start..end inclusive. */

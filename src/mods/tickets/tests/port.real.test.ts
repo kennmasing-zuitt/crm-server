@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import mongoose, { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 
+import type { RecordRefInput } from '../../../core/ports.js';
 import {
   makeCaller,
   makeKeylessCaller,
@@ -74,8 +75,8 @@ describe('ticketsPort with tickets', () => {
     expect(await breachingFor(makeKeylessCaller().caller, 50, deps)).toEqual([]);
   });
 
-  it('messagesFor returns the thread oldest first, [] when unreadable', async () => {
-    const t = await makeTicket();
+  it('messagesFor starts with the opening request, then the thread oldest first; [] when unreadable', async () => {
+    const t = await makeTicket({ description: 'Hindi ako maka-login sa portal.' });
     await makeTicketMessage({
       ticketId: t.doc._id,
       at: new Date(Date.UTC(2026, 11, 2)),
@@ -83,7 +84,25 @@ describe('ticketsPort with tickets', () => {
     });
     await makeTicketMessage({ ticketId: t.doc._id, at: new Date(Date.UTC(2026, 11, 1)) });
     const thread = await ticketsPort.messagesFor(reader(), t.id);
-    expect(thread.map((m) => m.public)).toEqual([true, false]);
+    expect(thread.map((m) => m.public)).toEqual([true, true, false]);
+    // The contact is not readable by this caller: the author is named "Customer".
+    expect(thread[0]).toEqual({
+      id: t.id,
+      at: t.doc.createdAt,
+      author: { id: String(t.doc.contactId), name: 'Customer' },
+      body: 'Hindi ako maka-login sa portal.',
+      public: true,
+    });
+    expect(thread[1]!.at.getTime()).toBeLessThan(thread[2]!.at.getTime());
+    const named = {
+      ...reader(),
+      records: {
+        canRead: async () => true,
+        describe: async (refs: readonly RecordRefInput[]) =>
+          refs.map((r) => ({ ...r, title: 'Ligaya Ramos' })),
+      },
+    };
+    expect((await ticketsPort.messagesFor(named, t.id))[0]!.author.name).toBe('Ligaya Ramos');
     expect(await ticketsPort.messagesFor(makeKeylessCaller().caller, t.id)).toEqual([]);
   });
 

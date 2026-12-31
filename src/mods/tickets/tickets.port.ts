@@ -49,8 +49,11 @@ export interface TicketsPort extends RecordProvider {
    */
   breachingFor(ctx: PortCaller, limit?: number): Promise<Ticket[]>;
   /**
-   * Every message of a readable ticket, oldest first (public replies and internal notes; check
-   * `public`). [] for an unknown or out-of-scope ticket, or without tickets:read.
+   * The thread of a readable ticket, oldest first. The first item is the opening request:
+   * `{id: ticket id, at: createdAt, author: {id: contactId, name: contact display name}, body:
+   * description, public: true}` (the name is "Customer" when the caller cannot read the contact),
+   * then every message oldest first (public replies and internal notes; check `public`).
+   * [] for an unknown or out-of-scope ticket, or without tickets:read.
    */
   messagesFor(ctx: PortCaller, ticketId: string): Promise<TicketMessage[]>;
   /** Company-wide counts for trends. Zeros when none. */
