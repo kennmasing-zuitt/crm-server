@@ -1,4 +1,4 @@
-import type { ClientSession } from 'mongoose';
+import type { WriteOptions } from '../../core/module.js';
 
 /** One message for the outbox. The stub adapter stores it as HELD and never sends it. */
 export interface OutboundMessage {
@@ -22,8 +22,5 @@ export interface MailPort {
    * Stores every message inside the caller's transaction and returns their ids in input order.
    * [] for []. Rejects (and so aborts the caller's transaction) when a message breaks a limit.
    */
-  send(
-    messages: readonly OutboundMessage[],
-    options: { session: ClientSession },
-  ): Promise<string[]>;
+  send(messages: readonly OutboundMessage[], options: WriteOptions): Promise<string[]>;
 }
