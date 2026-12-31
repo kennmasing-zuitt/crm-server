@@ -1,7 +1,14 @@
 import type { IResolvers } from '@graphql-tools/utils';
 
 import { notImplemented } from './errors/AppError.js';
-import type { TimelineActor, TimelineWriter } from './ports.js';
+import type { PortCaller } from './graphql/context.js';
+import type {
+  RecordRef,
+  RecordRefInput,
+  SystemActor,
+  TimelineActor,
+  TimelineWriter,
+} from './ports.js';
 
 export type { PortCaller, RequestContext } from './graphql/context.js';
 export type * from './ports.js';
@@ -18,8 +25,21 @@ export interface SeedContext {
   log: (line: string) => void;
   /** The mode-600 secrets file (SEED_SECRETS_FILE): otpauth URIs and nothing else. */
   secret: (line: string) => void;
-  /** Seeded history goes through the real timeline service, written as `actor`. */
-  timelineAs: (actor: TimelineActor) => TimelineWriter;
+  /**
+   * Seeded history goes through the real timeline service, written as `actor` (an account, or
+   * CUSTOMER_ACTOR for what a customer did, e.g. a CSAT answer).
+   */
+  timelineAs: (actor: TimelineActor | SystemActor) => TimelineWriter;
+  /**
+   * The seed caller (DECISIONS 19): a principal holding every permission key at ALL, so a seed
+   * reads other modules' ports unscoped. Seeding only; never a request.
+   */
+  seedCaller: PortCaller;
+  /**
+   * Titles of any records, unscoped (every RecordType provider, as seedCaller), in input order;
+   * unknown ids are left out. Seeds title their timeline refs with it, so titles are live.
+   */
+  describe: (refs: readonly RecordRefInput[]) => Promise<RecordRef[]>;
 }
 
 /** What every feature module exports from its index.ts and registers in src/mods/index.ts. */

@@ -8,7 +8,7 @@ import { modules } from '../../index.js';
 import { useTestApp } from '../../../test/harness.js';
 import { gqlAs, signedInAs } from '../../../test/session.js';
 import { aiResolvers } from '../resolvers/index.js';
-import { keyApp, postKey, stubFetch } from './helpers.js';
+import { postKey, stubFetch } from './helpers.js';
 
 // LESSONS 39 / plan C section 6: a planted key goes through every AI path (set, bad input,
 // malformed body, provider refusals whose bodies echo it, network failures quoting it, success,
@@ -72,7 +72,7 @@ async function everyDocument(): Promise<string> {
 describe('the planted AI key never leaks', () => {
   it('through every path: absent from output, responses and Mongo; only in the header', async () => {
     output = [];
-    const routes = keyApp(options);
+    const routes = app();
     const me = await signedInAs(app(), 'SUPPORT_AGENT');
     const remember = (text: string) => responses.push(text);
     const set = async () =>

@@ -74,6 +74,9 @@ export const companySchema = new Schema(
 companySchema.index({ nameNorm: 1 }, { unique: true });
 companySchema.index({ searchTokens: 1 });
 companySchema.index({ ownerId: 1, archived: 1 });
+// companies(sort: LAST_ACTIVITY_DESC | CREATED_DESC): archived equality, then the order with _id.
+companySchema.index({ archived: 1, lastActivityAt: -1, _id: -1 });
+companySchema.index({ archived: 1, createdAt: -1, _id: -1 });
 
 companySchema.pre('validate', function setNameNorm() {
   if (typeof this.name === 'string') this.nameNorm = companyNameNorm(this.name);

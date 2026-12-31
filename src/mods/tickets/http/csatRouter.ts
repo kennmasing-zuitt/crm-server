@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler, type Request, type Response, Router 
 import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
 
 import { AppError } from '../../../core/errors/AppError.js';
+import type { TimelineWriter } from '../../../core/module.js';
 import { parse } from '../../../shared/validation/parse.js';
 import { SubmitCsatArgs } from '../dto/tickets.zod.js';
 import { csatRequest, submitCsat } from '../service/csat.js';
@@ -35,12 +36,17 @@ function fail(res: Response, error: unknown) {
 }
 
 /**
- * Public REST face of the CSAT survey (no session): GET /csat/:token answers {ticketRef, subject,
- * expiresAt}; POST /csat/:token {score, comment} answers {ok: true}. Same service and codes as the
+ * Public REST face of the CSAT survey (no session): GET /csat/:token with Accept: application/json
+ * answers {ticketRef, subject, expiresAt}; POST /csat/:token {score, comment} answers {ok: true}. Same service and codes as the
  * csatRequest / submitCsat fields. Rate limited per IP; the token is never logged or echoed, and
- * errors never reach the app's error handler (it logs the path). Mounted by app.ts (Staff).
+ * errors never reach the app's error handler (it logs the path). `timeline` is the system writer
+ * (graph.customerTimeline). app.ts mounts it behind the global rate limit, POST behind the CSRF guard.
  */
-export function createCsatRouter(deps: TicketDeps = ticketDeps, rate = CSAT_RATE) {
+export function csatRoutes(
+  timeline: TimelineWriter,
+  deps: TicketDeps = ticketDeps,
+  rate = CSAT_RATE,
+): Router {
   const limiter = new RateLimiterMemory({ keyPrefix: 'csat', ...rate });
   const router = Router();
   const limited = async (req: Request, res: Response, next: () => void) => {
@@ -56,7 +62,11 @@ export function createCsatRouter(deps: TicketDeps = ticketDeps, rate = CSAT_RATE
       });
     }
   };
-  router.get('/csat/:token', limited, async (req, res) => {
+  // GET answers JSON only to a request that asks for it: a browser opening the survey link
+  // (Accept: text/html) falls through to the client's /csat/:token page.
+  const jsonOnly = (req: Request, _res: Response, next: (route?: 'route') => void) =>
+    req.accepts(['html', 'json']) === 'json' ? next() : next('route');
+  router.get('/csat/:token', jsonOnly, limited, async (req, res) => {
     try {
       res.setHeader('Cache-Control', 'no-store');
       const found = await csatRequest(String(req.params.token), deps);
@@ -77,7 +87,7 @@ export function createCsatRouter(deps: TicketDeps = ticketDeps, rate = CSAT_RATE
         score: body.score,
         comment: body.comment,
       });
-      await submitCsat(input, deps);
+      await submitCsat(input, timeline, deps);
       res.setHeader('Cache-Control', 'no-store');
       res.json({ ok: true });
     } catch (error) {
@@ -92,5 +102,3 @@ export function createCsatRouter(deps: TicketDeps = ticketDeps, rate = CSAT_RATE
   router.use(bodyError);
   return router;
 }
-
-export const csatRouter = createCsatRouter();

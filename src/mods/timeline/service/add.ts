@@ -1,5 +1,6 @@
 import type {
   RecordRef,
+  SystemActor,
   TimelineActor,
   TimelineEntry,
   TimelineEntryInput,
@@ -15,7 +16,7 @@ import { toEntry } from './map.js';
 const keyOf = (ref: { type: string; id: string }) => `${ref.type}:${ref.id}`;
 
 /** Validates one entry; a bad entry is a bug in the calling module, so it throws (INTERNAL_ERROR). */
-function prepare(actor: TimelineActor, input: TimelineEntryInput, now: Date) {
+function prepare(actor: TimelineActor | SystemActor, input: TimelineEntryInput, now: Date) {
   const result = TimelineEntryIn.safeParse(input);
   if (!result.success) {
     const where = result.error.issues.map((i) => i.path.join('.') || '(entry)').join(', ');
@@ -57,7 +58,10 @@ async function runHooks(
  * transaction, then runs every timeline hook in the same transaction, so there is no entry
  * without the change and no change without the entry.
  */
-export function writerFor(actor: TimelineActor, hooks: readonly TimelineHook[]): TimelineWriter {
+export function writerFor(
+  actor: TimelineActor | SystemActor,
+  hooks: readonly TimelineHook[],
+): TimelineWriter {
   return {
     async add(input, options) {
       const [doc] = await TimelineEntryModel.create([prepare(actor, input, new Date())], {

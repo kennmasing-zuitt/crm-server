@@ -21,7 +21,7 @@ export {
   TICKET_PRIORITIES,
   TICKET_STATUSES,
 } from './db/ticket.model.js';
-export { csatRouter } from './http/csatRouter.js';
+export { csatRoutes } from './http/csatRouter.js';
 
 /** The real TicketsPort (plan C section 1): each method answers its documented "none" case. */
 export const ticketsPort: TicketsPort = {

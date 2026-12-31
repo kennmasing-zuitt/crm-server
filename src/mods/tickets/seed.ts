@@ -1,15 +1,16 @@
 import type { ClientSession } from 'mongoose';
 
 import type { SeedContext, TimelineWriter } from '../../core/module.js';
+import { CUSTOMER_ACTOR } from '../../core/ports.js';
 import { withTransaction } from '../../core/db/transaction.js';
 import { nextRef } from '../../shared/refs/index.js';
 import { DEMO_ACCOUNTS, demoEmail } from '../../shared/seed/demo.js';
 import { seedId } from '../../shared/seed/seedId.js';
-import { contactsPort } from '../contacts/index.js';
 import { TicketModel } from './db/ticket.model.js';
 import { TicketMessageModel } from './db/ticketMessage.model.js';
 import { ROUTING_ID, TicketRoutingModel } from './db/ticketRouting.model.js';
 import { seedPlan, type SeedTicket } from './seed/plan.js';
+import { requestersFor, type SeedRequester } from './seed/requesters.js';
 import { searchTokensOf, ticketTitle } from './service/load.js';
 import { firstResponseDue } from './service/sla.js';
 
@@ -18,20 +19,11 @@ const AGENTS = DEMO_ACCOUNTS.filter((a) => a.roleKey === 'SUPPORT_AGENT').map((a
   name: `${a.given} ${a.family}`,
 }));
 
-/** Seeded contacts in a stable order; before contacts exist, plan C's seedId('contacts:<n>'). */
-async function contactsFor(count: number) {
-  const { ids } = await contactsPort.segmentQuery({}, { limit: count });
-  const list = ids.length
-    ? ids
-    : [...Array(count)].map((_, n) => String(seedId(`contacts:${n + 1}`)));
-  const named = new Map((await contactsPort.emailsFor(list)).map((c) => [c.contactId, c.name]));
-  return list.map((id) => ({ id, name: named.get(id) ?? null }));
-}
-
 async function insert(
   plan: SeedTicket,
-  contact: { id: string; name: string | null },
+  requester: SeedRequester,
   write: (agent: number) => TimelineWriter,
+  customer: TimelineWriter,
   session: ClientSession,
 ) {
   const agent = AGENTS[plan.agent ?? plan.n % 3]!;
@@ -41,7 +33,8 @@ async function insert(
     ref,
     subject: plan.subject,
     description: plan.description,
-    contactId: contact.id,
+    contactId: requester.contactId,
+    ...(requester.companyId ? { companyId: requester.companyId } : {}),
     priority: plan.priority,
     status: plan.status,
     ...(plan.agent === null ? {} : { assigneeId: agent.id }),
@@ -58,15 +51,14 @@ async function insert(
   await TicketModel.create([row], { session, timestamps: false });
   const writer = write(plan.agent ?? plan.n % 3);
   const subject = { type: 'TICKET' as const, id: String(row._id), title: ticketTitle(row) };
-  const refs = contact.name
-    ? [{ type: 'CONTACT' as const, id: contact.id, title: contact.name }]
-    : [];
+  const refs = requester.refs;
   const add = (
     kind: string,
     summary: string,
     at: Date,
     meta: Record<string, string | number> = {},
-  ) => writer.add({ kind, subject, refs, summary, meta: { ref, ...meta }, at }, { session });
+    by: TimelineWriter = writer,
+  ) => by.add({ kind, subject, refs, summary, meta: { ref, ...meta }, at }, { session });
   await add('TICKET_OPENED', `Ticket ${ref} opened`, plan.createdAt, { priority: plan.priority });
   const message = (body: string, isPublic: boolean, at: Date) =>
     TicketMessageModel.create(
@@ -97,15 +89,20 @@ async function insert(
   }
   if (plan.closedAt) await add('TICKET_CLOSED', `${ref} closed`, plan.closedAt);
   if (plan.csat)
-    await add('TICKET_CSAT_RECEIVED', `CSAT ${plan.csat.score} of 5 on ${ref}`, plan.csat.at, {
-      score: plan.csat.score,
-    });
+    await add(
+      'TICKET_CSAT_RECEIVED',
+      `CSAT ${plan.csat.score} of 5 on ${ref}`,
+      plan.csat.at,
+      { score: plan.csat.score },
+      customer,
+    );
 }
 
 /**
  * 45 demo tickets (5 breaching, 10 closed with CSAT) and the 3-agent routing pool. Idempotent:
  * ticket `_id` = seedId('tickets:<n>'); an existing ticket is left as it is, and its ref and
- * timeline entries are only written on first insert (each ticket in one transaction).
+ * timeline entries are only written on first insert (each ticket in one transaction). Each ticket
+ * links its contact's company; agents write their own entries, the CSAT answer is the Customer's.
  */
 export async function seed(ctx: SeedContext): Promise<void> {
   await TicketRoutingModel.updateOne(
@@ -114,13 +111,14 @@ export async function seed(ctx: SeedContext): Promise<void> {
     { upsert: true },
   );
   const plans = seedPlan(ctx.now);
-  const contacts = await contactsFor(plans.length);
+  const requesters = await requestersFor(ctx, plans.length);
   const writers = AGENTS.map((a) => ctx.timelineAs(a));
+  const customer = ctx.timelineAs(CUSTOMER_ACTOR);
   let created = 0;
   for (const plan of plans) {
     if (await TicketModel.exists({ _id: seedId(`tickets:${plan.n + 1}`) })) continue;
     await withTransaction((session) =>
-      insert(plan, contacts[plan.n]!, (i) => writers[i]!, session),
+      insert(plan, requesters[plan.n]!, (i) => writers[i]!, customer, session),
     );
     created += 1;
   }

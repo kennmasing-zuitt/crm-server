@@ -13,7 +13,7 @@ useTestDb();
 
 /** A seed context whose timeline writer records entries (the real writer lives in timeline). */
 function recordingContext() {
-  const entries: { actor: string; entry: TimelineEntryInput }[] = [];
+  const entries: { actor: string | null; entry: TimelineEntryInput }[] = [];
   const { ctx, lines } = fakeSeedContext({
     now: new Date(Date.UTC(2026, 11, 31, 2)),
     timelineAs: (actor) => ({

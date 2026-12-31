@@ -1,44 +1,16 @@
 import { randomBytes } from 'node:crypto';
 
 import type { Express } from 'express';
-import express from 'express';
 import request from 'supertest';
 import { vi } from 'vitest';
 
-import { AI_KEY_BODY_LIMIT } from '../../../app.js';
-import { composeGraph, type GraphOptions } from '../../../compose/graph.js';
-import {
-  bodyErrors,
-  CLIENT_HEADER,
-  CLIENT_HEADER_VALUE,
-  csrfGuard,
-} from '../../../core/http/security.js';
+import { CLIENT_HEADER, CLIENT_HEADER_VALUE } from '../../../core/http/security.js';
 import { SESSION_COOKIE } from '../../../core/http/sessionCookie.js';
-import { RELAXED_LIMITS } from '../../../test/harness.js';
-import { aiKeyRoutes } from '../http/route.js';
 
 /** A key of a provider's shape whose random part is what leak checks look for. */
 export function canaryKey(prefix = 'sk-proj-') {
   const secret = randomBytes(16).toString('hex');
   return { secret, key: `${prefix}${secret}` };
-}
-
-/**
- * The /ai/key mount exactly as app.ts builds it once aiKeyRoutes(graph.context) is wired (see
- * Requests for Staff): CSRF guard, 4 KB JSON, body errors, with the real context builder, so
- * sessions, stages and permissions come from the real auth module and test database.
- */
-export function keyApp(options: GraphOptions = {}): Express {
-  const graph = composeGraph({ limits: RELAXED_LIMITS, logError: () => {}, ...options });
-  const app = express();
-  app.post(
-    ['/ai/key', '/ai/key/clear'],
-    csrfGuard,
-    express.json({ limit: AI_KEY_BODY_LIMIT }),
-    aiKeyRoutes(graph.context),
-  );
-  app.use(bodyErrors);
-  return app;
 }
 
 /** POST a JSON body the way the client does (CSRF header, session cookie). */

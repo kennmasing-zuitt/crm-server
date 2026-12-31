@@ -35,6 +35,7 @@ function ctxOf(overrides: Partial<RequestContext> & { stage?: SessionStage } = {
     scopes: new Map(),
     teamMemberIds: async () => [],
     timeline: { add: async () => Promise.reject(new Error('no')), addMany: async () => 0 },
+    customerTimeline: { add: async () => Promise.reject(new Error('no')), addMany: async () => 0 },
     records: { canRead: async () => false, describe: async () => [] },
     search: async () => [],
     audit: async (event) => {

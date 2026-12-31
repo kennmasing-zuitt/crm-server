@@ -1,4 +1,3 @@
-import express from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -8,21 +7,19 @@ import type { RoleKey } from '../../roles/index.js';
 import { makeSession, makeUser } from '../../../test/factories/users.js';
 import { useTestApp } from '../../../test/harness.js';
 import { gqlAs, signedInAs } from '../../../test/session.js';
-import { aiKeyRouter } from '../http/route.js';
-import { heldCount, peekKey } from '../service/keyStore.js';
-import { canaryKey, keyApp, postKey } from './helpers.js';
+import { peekKey } from '../service/keyStore.js';
+import { canaryKey, postKey } from './helpers.js';
 
 // Built at runtime so no key-shaped literal sits in the source (secret scanners flag those).
 const FAKE_KEY = ['sk', 'fake', 'abcdefghijklmnopqrstuvwx'].join('-');
 
-// POST /ai/key and /ai/key/clear through the real context builder (sessions, stages and
-// permissions from the auth module and the test database), and the session hooks that forget.
+// POST /ai/key and /ai/key/clear through the app exactly as app.ts mounts them (rate limit, CSRF
+// guard, 4 KB JSON, aiKeyRoutes(graph.context)): sessions, stages and permissions come from the
+// real auth module and the test database, and the session hooks forget the key.
 type Audited = { action: string; outcome: string; reason?: string; meta?: Record<string, unknown> };
 const audited: Audited[] = [];
-const { app } = useTestApp();
-let routes: express.Express;
-const keyRoutes = () =>
-  (routes ??= keyApp({ audit: { insert: async (r) => void audited.push(r) } }));
+const { app } = useTestApp({ audit: { insert: async (r) => void audited.push(r) } });
+const keyRoutes = () => app();
 
 const STATUS = '{ aiStatus { available provider model } }';
 const VALID = () => ({ provider: 'OPENAI', key: canaryKey().key });
@@ -35,13 +32,13 @@ describe('POST /ai/key', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body).toEqual({
-      status: { available: true, provider: 'ANTHROPIC', model: 'claude-haiku-4-5' },
+      status: { available: true, provider: 'ANTHROPIC', model: 'claude-haiku-5-5' },
     });
     expect(res.text.includes(secret)).toBe(false);
     expect(peekKey(me.sessionId)?.key.reveal()).toBe(key);
     const status = await gqlAs(me, STATUS);
     expect(status.data).toEqual({
-      aiStatus: { available: true, provider: 'ANTHROPIC', model: 'claude-haiku-4-5' },
+      aiStatus: { available: true, provider: 'ANTHROPIC', model: 'claude-haiku-5-5' },
     });
   });
 
@@ -50,9 +47,9 @@ describe('POST /ai/key', () => {
     const res = await postKey(keyRoutes(), me.client.cookie, {
       provider: 'GEMINI',
       key: canaryKey('AIza').key,
-      model: 'gemini-2.5-flash-lite',
+      model: 'gemini-3.8-flash',
     });
-    expect(res.body.status.model).toBe('gemini-2.5-flash-lite');
+    expect(res.body.status.model).toBe('gemini-3.8-flash');
     const other = await makeSession(me.user.id);
     expect(peekKey(other.id)).toBeUndefined();
   });
@@ -64,6 +61,10 @@ describe('POST /ai/key', () => {
     [{ provider: 'OPENAI', key: 'sk-has a space-0123456789' }, 'key', 'invalid'],
     [{ provider: 'OPENAI', key: `sk-${'x'.repeat(400)}` }, 'key', 'invalid'],
     [{ provider: 'OPENAI', key: FAKE_KEY, model: 'gpt-9' }, 'model', 'invalid'],
+    // Retired or shut down at the provider (allow-list check, 2026-12-31).
+    [{ provider: 'ANTHROPIC', key: FAKE_KEY, model: 'claude-sonnet-4-5' }, 'model', 'invalid'],
+    [{ provider: 'GEMINI', key: FAKE_KEY, model: 'gemini-2.5-flash' }, 'model', 'invalid'],
+    [{ provider: 'OPENAI', key: FAKE_KEY, model: 'gpt-4o-mini' }, 'model', 'invalid'],
     [{ provider: 'OPENAI', key: FAKE_KEY, url: 'https://x' }, 'body', 'invalid'],
   ])('refuses %j: VALIDATION_ERROR on %s (%s), nothing stored', async (body, path, rule) => {
     const me = await signedInAs(app(), 'SALES_MANAGER');
@@ -171,19 +172,5 @@ describe('POST /ai/key/clear and the session hooks', () => {
     const res = await gqlAs(me, STATUS);
     expect(res.code).toBe('UNAUTHENTICATED');
     expect(peekKey(me.sessionId)).toBeUndefined();
-  });
-});
-
-describe('the router app.ts mounts today (no request context yet)', () => {
-  it('refuses with 500 INTERNAL_ERROR and stores nothing', async () => {
-    const bare = express();
-    bare.use(express.json());
-    bare.use(aiKeyRouter);
-    const me = await signedInAs(app(), 'SALES_REP');
-    const before = heldCount();
-    const res = await postKey(bare, me.client.cookie, VALID());
-    expect(res.status).toBe(500);
-    expect(res.body.errors[0].extensions.code).toBe('INTERNAL_ERROR');
-    expect(heldCount()).toBe(before);
   });
 });

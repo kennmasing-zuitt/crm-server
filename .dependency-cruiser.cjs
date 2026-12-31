@@ -15,7 +15,8 @@ const ALLOWED = {
   deals: ['roles', 'users', 'contacts', 'companies'],
   activities: ['roles', 'users', 'deals', 'tickets'],
   mail: ['roles'],
-  segments: ['roles', 'contacts'],
+  // users: Segment.owner is a UserRef (DECISIONS 16) through usersPort.refsOf (DECISIONS 19).
+  segments: ['roles', 'contacts', 'users'],
   campaigns: ['roles', 'segments', 'contacts', 'mail'],
   tickets: ['roles', 'users', 'contacts', 'companies', 'mail'],
   analytics: ['roles', 'deals', 'tickets', 'activities'],

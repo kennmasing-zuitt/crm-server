@@ -37,16 +37,16 @@ const EXPECTED: Record<AiProvider, { url: string; header: string; value: (k: str
       value: (k) => `Bearer ${k}`,
     },
     GEMINI: {
-      url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+      url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',
       header: 'x-goog-api-key',
       value: (k) => k,
     },
   };
 const MODEL: Record<AiProvider, string> = {
-  ANTHROPIC: 'claude-haiku-4-5',
-  OPENAI: 'gpt-4o-mini',
-  OPENROUTER: 'openai/gpt-4o-mini',
-  GEMINI: 'gemini-2.5-flash',
+  ANTHROPIC: 'claude-haiku-5-5',
+  OPENAI: 'gpt-6-luna',
+  OPENROUTER: 'openai/gpt-6-luna',
+  GEMINI: 'gemini-3.8-flash',
 };
 const PROVIDERS = Object.keys(EXPECTED) as AiProvider[];
 
@@ -69,6 +69,9 @@ describe.each(PROVIDERS)('%s adapter', (provider) => {
     expect(call.body.includes('Ayala Land renewal')).toBe(true);
     expect(call.body.includes('Be brief.')).toBe(true);
     if (provider !== 'GEMINI') expect(JSON.parse(call.body).model).toBe(MODEL[provider]);
+    // OpenAI's GPT-6 models reason by default; drafts ask for none so the budget is the answer.
+    const body = JSON.parse(call.body) as Record<string, unknown>;
+    expect(body.reasoning_effort).toBe(provider === 'OPENAI' ? 'none' : undefined);
   });
 
   it.each([

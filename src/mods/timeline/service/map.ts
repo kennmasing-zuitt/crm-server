@@ -9,7 +9,7 @@ interface StoredEntry {
   _id: unknown;
   at: Date;
   kind: string;
-  actorId: unknown;
+  actorId?: unknown;
   actorName: string;
   subject: { type: string; id: unknown };
   refs: Array<{ type: string; id: unknown; title: string }>;
@@ -36,7 +36,7 @@ export function toEntry(doc: StoredEntry): TimelineEntry {
     id: String(doc._id),
     at: doc.at,
     kind: doc.kind,
-    actorId: String(doc.actorId),
+    actorId: doc.actorId == null ? null : String(doc.actorId),
     actorName: doc.actorName,
     subject,
     refs,

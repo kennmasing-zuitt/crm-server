@@ -14,6 +14,8 @@ describe('companies model', () => {
         { key: 'nameNorm', unique: true, partial: false },
         { key: 'searchTokens', unique: false, partial: false },
         { key: 'ownerId,archived', unique: false, partial: false },
+        { key: 'archived,lastActivityAt,_id', unique: false, partial: false },
+        { key: 'archived,createdAt,_id', unique: false, partial: false },
       ]),
     );
   });

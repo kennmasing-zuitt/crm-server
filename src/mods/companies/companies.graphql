@@ -46,6 +46,12 @@ type CompanyPage {
   "Null on the last page."
   nextCursor: String
 }
+"List order: name A-Z; most recently active first (no activity last); newest first."
+enum CompanySort {
+  NAME_ASC
+  LAST_ACTIVITY_DESC
+  CREATED_DESC
+}
 input CompanyFilter {
   "2-60 characters; name word or domain prefix."
   q: String
@@ -72,9 +78,13 @@ input CompanyInput {
   ownerId: ID
 }
 extend type Query {
-  "first 1-50 (default 20), ordered by name."
-  companies(filter: CompanyFilter, cursor: String, first: Int = 20): CompanyPage!
-    @auth(requires: "companies:read")
+  "first 1-50 (default 20). sort default NAME_ASC (name); every order ends on id. A cursor is valid only with the sort it came from."
+  companies(
+    filter: CompanyFilter
+    sort: CompanySort = NAME_ASC
+    cursor: String
+    first: Int = 20
+  ): CompanyPage! @auth(requires: "companies:read")
   "NOT_FOUND when missing or outside the caller's scope."
   company(id: ID!): Company! @auth(requires: "companies:read")
 }

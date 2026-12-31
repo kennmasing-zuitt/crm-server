@@ -2,6 +2,7 @@ import type { ClientSession } from 'mongoose';
 
 import { AppError } from '../../../core/errors/AppError.js';
 import { withTransaction } from '../../../core/db/transaction.js';
+import type { TimelineWriter } from '../../../core/module.js';
 import type { CsatRequest } from '../../../generated/graphql.js';
 import { TicketModel } from '../db/ticket.model.js';
 import { CSAT_TOKEN, type SubmitCsatInput } from '../dto/tickets.zod.js';
@@ -48,10 +49,12 @@ export async function csatRequest(
 /**
  * submitCsat [public]: single use. The write is a compare-and-set on "no answer yet and not
  * expired", so two submissions at once store exactly one; the loser gets CSAT_ALREADY_SUBMITTED.
- * TICKET_CSAT_RECEIVED goes on the timeline in the same transaction when a public writer exists.
+ * TICKET_CSAT_RECEIVED goes on the ticket's (and the contact's) timeline in the same transaction,
+ * through `timeline`: ctx.customerTimeline, the system writer whose actor is "Customer".
  */
 export async function submitCsat(
   input: SubmitCsatInput,
+  timeline: TimelineWriter,
   deps: TicketDeps = ticketDeps,
 ): Promise<boolean> {
   await withTransaction(async (session) => {
@@ -69,16 +72,11 @@ export async function submitCsat(
     );
     if (stored.modifiedCount !== 1) throw used();
     const [contact] = await deps.contacts.emailsFor([String(row.contactId)]);
-    const writer = deps.publicTimeline({
-      id: String(row.contactId),
-      name: contact?.name ?? 'Customer',
-    });
-    if (!writer) return;
     const subject = { type: 'TICKET' as const, id: String(row._id), title: ticketTitle(row) };
     const refs = contact
       ? [{ type: 'CONTACT' as const, id: contact.contactId, title: contact.name }]
       : [];
-    await writer.add(
+    await timeline.add(
       {
         kind: 'TICKET_CSAT_RECEIVED',
         subject,

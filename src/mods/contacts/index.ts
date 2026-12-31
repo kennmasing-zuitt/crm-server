@@ -3,7 +3,7 @@ import { companiesPort } from '../companies/index.js';
 import type { ContactsPort } from './contacts.port.js';
 import { contactsResolvers } from './resolvers/index.js';
 import { seed } from './seed.js';
-import { canRead, describe, emailsFor, onTimeline, search } from './service/port.js';
+import { canRead, companyIdOf, describe, emailsFor, onTimeline, search } from './service/port.js';
 import { segmentQuery } from './service/segment.js';
 
 export type {
@@ -23,6 +23,7 @@ export const contactsPort: ContactsPort = {
   segmentQuery,
   companyIdsWhere: (test) => companiesPort.idsWhere(test),
   emailsFor,
+  companyIdOf,
   onTimeline,
 };
 

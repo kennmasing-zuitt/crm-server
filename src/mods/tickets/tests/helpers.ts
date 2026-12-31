@@ -1,12 +1,13 @@
 import { Types } from 'mongoose';
 
 import type { RecordProvider } from '../../../core/module.js';
-import type { RecordRef, TimelineEntryInput } from '../../../core/ports.js';
+import type { RecordRef, TimelineEntryInput, TimelineWriter } from '../../../core/ports.js';
 import type { OutboundMessage } from '../../mail/index.js';
 import type { Scope } from '../../../core/module.js';
 import { makeCaller } from '../../../test/factories/callers.js';
 import type { TicketDeps } from '../service/deps.js';
-import type { WriteCaller } from '../service/open.js';
+import { openTicket, type WriteCaller } from '../service/open.js';
+import { closeTicket } from '../service/status.js';
 
 /** A fake contact/company directory: ids it knows are readable, titled by name. */
 export function fakeRecords() {
@@ -94,6 +95,7 @@ export function fakeDeps(
           email: `c${id.slice(-6)}@example.ph`,
           name: 'Ligaya Ramos',
         })),
+      companyIdOf: async () => null,
     },
     mail: {
       send: async (messages) => {
@@ -103,8 +105,6 @@ export function fakeDeps(
     },
     appOrigin: () => 'https://crm.test',
     agentRoles: () => ['SUPPORT_AGENT'],
-    contactCompany: async () => null,
-    publicTimeline: () => null,
     now: () => clock.now,
     clock,
     ...overrides,
@@ -113,3 +113,27 @@ export function fakeDeps(
 
 /** The token inside a captured CSAT message body (…/csat/<token>). */
 export const tokenIn = (body: string) => /\/csat\/([A-Za-z0-9_-]{43})/.exec(body)?.[1] ?? '';
+
+/** An open-then-closed ticket (fake deps at `closedAt`) and the CSAT token its outbox message holds. */
+export async function closedTicketWithToken(closedAt: Date) {
+  const records = fakeRecords();
+  const w = writeCaller(['tickets:read', 'tickets:write'], records);
+  const deps = fakeDeps(closedAt, w.captured);
+  const contactId = records.add('Ligaya Ramos');
+  const t = await openTicket(
+    w.ctx,
+    { subject: 'Refund status', description: 'Where is my refund?', contactId, priority: 'NORMAL' },
+    deps,
+  );
+  await closeTicket(w.ctx, { id: t.id, expectedVersion: t.version }, deps);
+  const message = w.captured.mail.at(-1)!;
+  // Stands in for ctx.customerTimeline: entries land in captured.entries.
+  const writer: TimelineWriter = {
+    add: async (entry) => {
+      w.captured.entries.push(entry);
+      return entry as never;
+    },
+    addMany: async () => 0,
+  };
+  return { ...w, deps, writer, ticket: t, contactId, message, token: tokenIn(message.bodyText) };
+}

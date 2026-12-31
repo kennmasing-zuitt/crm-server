@@ -5,7 +5,7 @@ import { seed } from './seed.js';
 import { forget } from './service/keyStore.js';
 
 export type { AiPort } from './ai.port.js';
-export { aiKeyRouter, aiKeyRoutes, type ContextBuilder } from './http/route.js';
+export { aiKeyRoutes, type ContextBuilder } from './http/route.js';
 export { AI_PROVIDERS, PROVIDERS } from './service/providers.js';
 
 /** The key store's forget, called by auth through src/compose/sessionHooks.ts. */

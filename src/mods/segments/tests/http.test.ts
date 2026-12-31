@@ -1,5 +1,7 @@
+import mongoose from 'mongoose';
 import { describe, expect, it } from 'vitest';
 
+import { displayName } from '../../../shared/person/name.js';
 import { useTestApp } from '../../../test/harness.js';
 import { gqlAs, signedInAs } from '../../../test/session.js';
 
@@ -17,10 +19,22 @@ describe('segments over GraphQL', () => {
   it('Marketing creates; the timeline of the segment shows SEGMENT_CREATED to readers', async () => {
     const marketing = await signedInAs(app(), 'MARKETING');
     const made = await gqlAs<{
-      createSegment: { id: string; owner: { id: string }; rule: { groups: unknown[] } };
+      createSegment: {
+        id: string;
+        owner: { id: string; name: string };
+        rule: { groups: unknown[] };
+      };
     }>(marketing, CREATE, { input: input('VIP and event guests') });
     expect(made.errors).toEqual([]);
-    expect(made.data?.createSegment.owner.id).toBe(marketing.user.id);
+    const stored = await mongoose.connection
+      .collection('users')
+      .findOne({ _id: new mongoose.Types.ObjectId(marketing.user.id) });
+    const ownerName = displayName(stored!.name);
+    // The owner's real name through usersPort.refsOf (segments -> users edge, DECISIONS 19).
+    expect(made.data?.createSegment.owner).toEqual({
+      id: marketing.user.id,
+      name: ownerName,
+    });
     expect(made.data?.createSegment.rule.groups).toEqual([]);
     const id = made.data!.createSegment.id;
     const viewer = await signedInAs(app(), 'VIEWER');
@@ -32,11 +46,11 @@ describe('segments over GraphQL', () => {
       { ref: { type: 'SEGMENT', id } },
     );
     expect(timeline.data?.timeline.items.map((i) => i.kind)).toEqual(['SEGMENT_CREATED']);
-    const list = await gqlAs<{ segments: Array<{ id: string }> }>(
+    const list = await gqlAs<{ segments: Array<{ id: string; owner: { name: string } }> }>(
       viewer,
-      '{ segments { id name } }',
+      '{ segments { id name owner { name } } }',
     );
-    expect(list.data?.segments.map((s) => s.id)).toContain(id);
+    expect(list.data?.segments.find((s) => s.id === id)?.owner.name).toBe(ownerName);
     const one = await gqlAs<{ segment: { id: string } }>(
       viewer,
       'query ($id: ID!) { segment(id: $id) { id } }',

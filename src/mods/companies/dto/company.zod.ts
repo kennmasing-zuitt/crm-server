@@ -7,6 +7,7 @@ import {
   text,
 } from '../../../shared/validation/fields.js';
 import { COMPANY_LIMITS, COMPANY_SIZES, INDUSTRIES } from '../db/company.model.js';
+import { LIST_SORTS } from '../service/listSort.js';
 
 const E164 = /^\+[1-9]\d{6,14}$/;
 const DOMAIN = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -61,6 +62,7 @@ const CompanyFilterSchema = z.preprocess(
 );
 export const CompaniesArgs = z.object({
   filter: CompanyFilterSchema,
+  sort: z.preprocess((v) => v ?? 'NAME_ASC', z.enum(LIST_SORTS)),
   cursor: z.preprocess(nullToUndefined, z.string().min(1).max(400).optional()),
   first: z.preprocess((v) => v ?? 20, z.number().int().min(1).max(50)),
 });

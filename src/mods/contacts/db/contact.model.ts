@@ -66,6 +66,9 @@ contactSchema.index({ searchTokens: 1 });
 contactSchema.index({ ownerId: 1, archived: 1, 'name.family': 1 });
 contactSchema.index({ companyId: 1 });
 contactSchema.index({ lifecycle: 1, province: 1 });
+// contacts(sort: LAST_ACTIVITY_DESC | CREATED_DESC): archived equality, then the order with _id.
+contactSchema.index({ archived: 1, lastActivityAt: -1, _id: -1 });
+contactSchema.index({ archived: 1, createdAt: -1, _id: -1 });
 
 export type Contact = InferSchemaType<typeof contactSchema>;
 export type ContactDoc = HydratedDocument<Contact>;

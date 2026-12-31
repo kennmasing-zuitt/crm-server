@@ -68,6 +68,7 @@ export const MoveDealArgs = z.object({
   expectedVersion,
   lostReason: z.preprocess(nullish, z.enum(LOST_REASONS).optional()),
   lostNote: optionalText(DEAL_LIMITS.lostNote),
+  closedOn: z.preprocess(nullish, businessDate.optional()),
 });
 export type MoveDealData = z.output<typeof MoveDealArgs>;
 

@@ -85,6 +85,13 @@ export async function emailsFor(ids: readonly string[]): Promise<ContactEmail[]>
   });
 }
 
+/** companyIdOf: the contact's companyId (not caller-scoped); null when unknown or none. */
+export async function companyIdOf(id: string): Promise<string | null> {
+  if (!isValidObjectId(id)) return null;
+  const row = await ContactModel.findById(id).select('companyId').lean();
+  return row?.companyId ? String(row.companyId) : null;
+}
+
 /** onTimeline: a customer touch moves lastActivityAt forward on every linked contact. */
 export async function onTimeline(entry: TimelineEntry, { session }: WriteOptions): Promise<void> {
   if (!CUSTOMER_TOUCH_KINDS.has(entry.kind)) return;

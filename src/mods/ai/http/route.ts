@@ -96,12 +96,3 @@ export function aiKeyRoutes(context: ContextBuilder): Router {
   router.post('/ai/key/clear', handle(clear));
   return router;
 }
-
-/**
- * What app.ts mounts until it mounts aiKeyRoutes(graph.context) instead (Requests for Staff in
- * crm-work/reports/w4-s-insights.md). Without a request context it cannot tell who is calling,
- * so it refuses every call with INTERNAL_ERROR and reads nothing from the body.
- */
-export const aiKeyRouter = aiKeyRoutes(async () => {
-  throw new Error('the AI key route has no request context');
-});

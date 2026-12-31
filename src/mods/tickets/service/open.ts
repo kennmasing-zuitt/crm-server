@@ -27,7 +27,7 @@ async function links(ctx: PortCaller, input: OpenTicketInput, deps: TicketDeps) 
   if (!(await ctx.records.canRead({ type: 'CONTACT', id: input.contactId }))) {
     throw notReadable('input.contactId', 'Contact');
   }
-  const companyId = input.companyId ?? (await deps.contactCompany(input.contactId));
+  const companyId = input.companyId ?? (await deps.contacts.companyIdOf(input.contactId));
   if (companyId && !(await ctx.records.canRead({ type: 'COMPANY', id: companyId }))) {
     if (input.companyId) throw notReadable('input.companyId', 'Company');
     return null;

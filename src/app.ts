@@ -13,7 +13,8 @@ import { bodyErrors, csrfGuard, globalRateLimit, JSON_BODY_LIMIT } from './core/
 import { securityHeaders } from './core/http/headers.js';
 import { mountClient } from './core/http/static.js';
 import { logger } from './core/log/logger.js';
-import { aiKeyRouter } from './mods/ai/index.js';
+import { aiKeyRoutes } from './mods/ai/index.js';
+import { csatRoutes } from './mods/tickets/index.js';
 
 export const MAX_QUERY_DEPTH = 8;
 export const AI_KEY_BODY_LIMIT = '4kb';
@@ -67,8 +68,14 @@ export async function createApp(options: AppOptions = {}) {
     globalRateLimit(graph.limiters),
     csrfGuard,
     express.json({ limit: AI_KEY_BODY_LIMIT }),
-    aiKeyRouter,
+    aiKeyRoutes(graph.context),
   );
+  // The public CSAT survey (DECISIONS 19): no session. POST takes the same CSRF guard as every JSON
+  // route (graft 5); GET answers JSON only when asked, so the survey page itself still loads.
+  // The router has its own per-IP limit and error handler and logs nothing (the path holds the token).
+  const csat = csatRoutes(graph.customerTimeline);
+  app.get('/csat/:token', globalRateLimit(graph.limiters), csat);
+  app.post('/csat/:token', globalRateLimit(graph.limiters), csrfGuard, csat);
   const clientDist = options.clientDist ?? env.CLIENT_DIST;
   if (clientDist) mountClient(app, clientDist);
   app.use(bodyErrors);

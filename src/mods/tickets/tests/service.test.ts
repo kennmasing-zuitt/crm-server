@@ -63,6 +63,28 @@ describe('openTicket', () => {
     });
   });
 
+  it("defaults the company to the contact's company (companyIdOf), when the caller may read it", async () => {
+    const s = setup();
+    const deps = {
+      ...s.deps,
+      contacts: { ...s.deps.contacts, companyIdOf: async () => s.companyId },
+    };
+    const ticket = await openTicket(s.ctx, s.input, deps);
+    expect(ticket.company).toEqual({
+      type: 'COMPANY',
+      id: s.companyId,
+      title: 'Ramos Hardware Inc.',
+    });
+    expect(String((await TicketModel.findById(ticket.id).lean())?.companyId)).toBe(s.companyId);
+    expect(s.captured.entries[0]?.refs.map((r) => r.type)).toEqual(['CONTACT', 'COMPANY']);
+    // A company outside the caller's scope is left off, not refused (the caller did not name it).
+    const hidden = new Types.ObjectId().toString();
+    const other = { ...deps, contacts: { ...deps.contacts, companyIdOf: async () => hidden } };
+    const quiet = await openTicket(s.ctx, s.input, other);
+    expect(quiet.company).toBeNull();
+    expect((await TicketModel.findById(quiet.id).lean())?.companyId).toBeUndefined();
+  });
+
   it('a failure after allocation rolls the counter back with the ticket (no gap, no ticket)', async () => {
     const s = setup(manilaInstant('2026-06-01', '10:00'));
     const year = await RefCounterModel.findById('ref:TCK:2026').lean();

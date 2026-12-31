@@ -96,6 +96,11 @@ type Pipeline {
   scope: PipelineScope!
   "LEAD, QUALIFIED, PROPOSAL, NEGOTIATION in that order."
   columns: [PipelineColumn!]!
+  """
+  WON then LOST: deals closed (closedAt) in the last 90 Manila days (today included), same scope as the
+  open columns. weighted = total for WON, 0 for LOST. deals: most recently closed first, at most 200.
+  """
+  closed: [PipelineColumn!]!
 }
 type DealPage {
   items: [Deal!]!
@@ -162,6 +167,8 @@ extend type Mutation {
     expectedVersion: Int!
     lostReason: LostReason
     lostNote: String
+    "WON/LOST only: the Manila calendar date of the close, today or earlier (default today)."
+    closedOn: Date
   ): Deal! @auth(requires: "deals:write")
   "on: a Manila calendar date, today or later; note 0-200 characters."
   setFollowUp(id: ID!, on: Date!, note: String): Deal! @auth(requires: "deals:write")

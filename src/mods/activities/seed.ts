@@ -1,34 +1,11 @@
-import type { PortCaller, SeedContext } from '../../core/module.js';
+import type { RecordRef, SeedContext } from '../../core/module.js';
 import { withTransaction } from '../../core/db/transaction.js';
 import { seedId } from '../../shared/seed/seedId.js';
 import { DEMO_ACCOUNTS, demoEmail } from '../../shared/seed/demo.js';
-import { type DealsPort, dealsPort } from '../deals/index.js';
-import { rolesPort } from '../roles/index.js';
 import { ActivityModel } from './db/activity.model.js';
 import { loadSeedLinks, type SeedLinks } from './seed/links.js';
 import { seedPlan } from './seed/plan.js';
 import { insertActivity, markDone } from './service/write.js';
-
-/**
- * A read-only caller for the seed's own check of the seeded deals: the demo Super Admin holding
- * deals:read over all records and nothing else (ports need a principal to apply a scope).
- */
-const seedReader: PortCaller = {
-  requestId: 'seed',
-  principal: {
-    id: String(seedId('users:super@crm.local')),
-    email: 'super@crm.local',
-    roleKey: rolesPort.topRole(),
-    name: { given: 'Seed', family: 'Reader' },
-    team: null,
-    lastSignInAt: null,
-  },
-  permissions: new Set(['deals:read']),
-  scopes: new Map([['deals:read', 'ALL']]),
-  teamMemberIds: async () => [],
-  audit: async () => {},
-  records: { canRead: async () => false, describe: async () => [] },
-};
 
 function actorOf(local: string) {
   const account = DEMO_ACCOUNTS.find((a) => a.local === local)!;
@@ -38,20 +15,41 @@ function actorOf(local: string) {
   };
 }
 
+/** Every record links.json mirrors, as refs with the mirrored titles. */
+function mirrored(links: SeedLinks): RecordRef[] {
+  return [
+    ...links.companies.map((c) => ({
+      type: 'COMPANY' as const,
+      key: `companies:${c.n}`,
+      title: c.name,
+    })),
+    ...links.contacts.map((c) => ({
+      type: 'CONTACT' as const,
+      key: `contacts:${c.n}`,
+      title: c.name,
+    })),
+    ...links.deals.map((d) => ({ type: 'DEAL' as const, key: `deals:${d.n}`, title: d.title })),
+  ].map(({ type, key, title }) => ({ type, id: String(seedId(key)), title }));
+}
+
 /**
- * True when the deals the links mirror are in the database with the same titles. None found:
- * the deals seed has not run (false, nothing written). A different title: the mirror drifted
- * from s-pipeline's seed, which is a bug to fix (throws).
+ * Fixed check before writing (DECISIONS 19): every company, contact and deal links.json mirrors
+ * must exist with the same title, read live through SeedContext.describe (the unscoped seed
+ * caller). A missing or renamed record means the mirror drifted from the people/deals seeds, or
+ * they have not run: the seed throws, it never skips. Relations and owners are pinned by
+ * src/test/seedLinks.test.ts against the generator.
  */
-export async function seededDealsMatch(links: SeedLinks, deals: Pick<DealsPort, 'describe'>) {
-  const ids = links.deals.map((d) => String(seedId(`deals:${d.n}`)));
-  const found = new Map((await deals.describe(seedReader, ids)).map((r) => [r.id, r.title]));
-  if (found.size === 0) return false;
-  const drift = links.deals.filter((d, i) => found.get(ids[i]!) !== d.title).map((d) => d.n);
+export async function assertLinksLive(ctx: Pick<SeedContext, 'describe'>, links: SeedLinks) {
+  const want = mirrored(links);
+  const live = new Map((await ctx.describe(want)).map((r) => [`${r.type}:${r.id}`, r.title]));
+  const drift = want.filter((r) => live.get(`${r.type}:${r.id}`) !== r.title);
   if (drift.length) {
-    throw new Error(`activities seed: deals ${drift.join(', ')} differ from seed/links.json.`);
+    const sample = drift.slice(0, 5).map((r) => `${r.type} "${r.title}"`);
+    throw new Error(
+      `activities seed: ${drift.length} linked records missing or renamed vs seed/links.json ` +
+        `(${sample.join(', ')}). Seed contacts/companies/deals first, or regenerate links.json.`,
+    );
   }
-  return true;
 }
 
 /**
@@ -60,15 +58,9 @@ export async function seededDealsMatch(links: SeedLinks, deals: Pick<DealsPort, 
  * one transaction, as its owner via ctx.timelineAs, dated at occurredAt) so every linked record's
  * timeline and lastActivityAt fill. Done tasks are completed through the same path as completeTask.
  */
-export async function seed(
-  ctx: SeedContext,
-  deals: Pick<DealsPort, 'describe'> = dealsPort,
-): Promise<void> {
+export async function seed(ctx: SeedContext): Promise<void> {
   const links = loadSeedLinks();
-  if (!(await seededDealsMatch(links, deals))) {
-    ctx.log('  activities: no seeded deals found, skipped');
-    return;
-  }
+  await assertLinksLive(ctx, links);
   let created = 0;
   let existing = 0;
   for (const row of seedPlan(links, ctx.now)) {

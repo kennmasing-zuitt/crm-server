@@ -69,7 +69,7 @@ async function withKey(role: 'SUPPORT_AGENT' | 'SALES_REP' = 'SUPPORT_AGENT') {
   const me = await signedInAs(app(), role);
   setKey(me.sessionId, {
     provider: 'OPENAI',
-    model: 'gpt-4o-mini',
+    model: 'gpt-6-luna',
     key: new SecretKey(canaryKey().key),
   });
   return me;
@@ -83,11 +83,11 @@ describe('aiStatus', () => {
     });
     setKey(me.sessionId, {
       provider: 'OPENROUTER',
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       key: new SecretKey('sk-or-v1-0000000000000000000000'),
     });
     expect((await gqlAs(me, STATUS)).data).toEqual({
-      aiStatus: { available: true, provider: 'OPENROUTER', model: 'openai/gpt-4o-mini' },
+      aiStatus: { available: true, provider: 'OPENROUTER', model: 'openai/gpt-6-luna' },
     });
   });
 
@@ -218,7 +218,7 @@ describe('the AI rate limit', () => {
     const me = await signedInAs(limited, 'SUPPORT_AGENT');
     setKey(me.sessionId, {
       provider: 'OPENAI',
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       key: new SecretKey(canaryKey().key),
     });
     const codes = [];
